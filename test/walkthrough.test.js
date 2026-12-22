@@ -1,52 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compileWalkthrough, heldAt } from '../src/core/walkthrough.js';
-import { BOTH, GATHER, holding, LEFT, NONE, RIGHT } from './helpers.js';
+import { HOLDS, inputAt, inputOf } from '../src/rules/walkthrough.js';
 
-const timeline = compileWalkthrough([
-  { step: 10, tilt: 'right' },
-  { step: 50, bump: 30 },
-  { step: 80, tilt: 'left' },
-  { step: 120, tilt: 'level' },
-  { step: 130, split: true },
-  { step: 140, gather: 20 },
-  { step: 150, tilt: 'right' },
-]);
+const list = [
+  { step: 0, hold: 'right' },
+  { step: 100, hold: 'both' },
+  { step: 220, hold: 'right', split: true },
+  { step: 230, hold: 'none' },
+  { step: 300, hold: 'left', gather: true },
+];
 
-test('nothing is held before the first event', () => {
-  assert.deepEqual(heldAt(timeline, 0), NONE);
-  assert.deepEqual(heldAt(compileWalkthrough([]), 99), NONE);
+test('at each step the walkthrough holds its latest entry', () => {
+  assert.deepEqual(inputAt(list, 0), { left: false, right: true, split: false, gather: false });
+  assert.deepEqual(inputAt(list, 99), { left: false, right: true, split: false, gather: false });
+  assert.deepEqual(inputAt(list, 100), { left: true, right: true, split: false, gather: false });
+  assert.deepEqual(inputAt(list, 229), { left: false, right: true, split: true, gather: false });
+  assert.deepEqual(inputAt(list, 230), { left: false, right: false, split: false, gather: false });
+  assert.deepEqual(inputAt(list, 5000), { left: true, right: false, split: false, gather: true });
 });
 
-test('a tilt is held from its step until the next event', () => {
-  assert.deepEqual(heldAt(timeline, 10), RIGHT);
-  assert.deepEqual(heldAt(timeline, 49), RIGHT);
+test('before its first entry, and when it is empty, a walkthrough holds nothing', () => {
+  const nothing = { left: false, right: false, split: false, gather: false };
+  assert.deepEqual(inputAt([{ step: 10, hold: 'left' }], 9), nothing);
+  assert.deepEqual(inputAt([], 0), nothing);
 });
 
-test('a bump holds both sides for its steps, then lets go', () => {
-  assert.deepEqual(heldAt(timeline, 50), BOTH);
-  assert.deepEqual(heldAt(timeline, 79), BOTH);
-  assert.deepEqual(heldAt(compileWalkthrough([{ step: 5, bump: 10 }]), 15), NONE);
+test('split and gather are recorded next to the tilts and bumps', () => {
+  assert.deepEqual(inputOf({ step: 5, hold: 'both', gather: true }), { left: true, right: true, split: false, gather: true });
+  assert.deepEqual(inputOf({ step: 5, hold: 'none', split: true }), { left: false, right: false, split: true, gather: false });
 });
 
-test('a tilt recorded on the step a bump lets go takes over at once', () => {
-  assert.deepEqual(heldAt(timeline, 80), LEFT);
-  assert.deepEqual(heldAt(timeline, 120), NONE);
-});
-
-test('a split is one press: held for a single step', () => {
-  assert.deepEqual(heldAt(timeline, 130), holding('split'));
-  assert.deepEqual(heldAt(timeline, 131), NONE);
-});
-
-test('a gather is held for its steps, next to whatever tilt is held', () => {
-  assert.deepEqual(heldAt(timeline, 140), GATHER);
-  assert.deepEqual(heldAt(timeline, 155), holding('right', 'gather'));
-  assert.deepEqual(heldAt(timeline, 160), RIGHT);
-});
-
-test('events may be written in any order: they are played by their steps', () => {
-  const shuffled = compileWalkthrough([{ step: 30, tilt: 'left' }, { step: 5, tilt: 'right' }]);
-  assert.deepEqual(heldAt(shuffled, 10), RIGHT);
-  assert.deepEqual(heldAt(shuffled, 30), LEFT);
+test('the four holds are the two sides of the world, and cannot be changed', () => {
+  assert.deepEqual(HOLDS.none, { left: false, right: false });
+  assert.deepEqual(HOLDS.left, { left: true, right: false });
+  assert.deepEqual(HOLDS.right, { left: false, right: true });
+  assert.deepEqual(HOLDS.both, { left: true, right: true });
+  assert.throws(() => { HOLDS.left.right = true; }, TypeError);
 });

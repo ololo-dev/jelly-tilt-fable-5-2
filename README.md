@@ -1,21 +1,33 @@
-# Jub Rolls (Jelly Tilt) — Claude Fable 5.2
+# Dollop (Jelly Tilt) — Claude Fable 5.2
 
-A browser game built by **Claude Fable 5.2** (high effort, in Claude Code) in one [ololo](https://ololo.dev)
-session of the Jelly Tilt project: you never touch the hero, you tilt the
-whole world to roll a soft blob to the flag and bump the ground to make it
-jump. Five timed rounds, scored by a panel of judges: a rolling
-blob, splitting and gathering, things in the way, a world of levels, and
-bringing it to life.
+A browser game built by **Claude Fable 5.2** (high effort, in Claude Code) in
+one [ololo](https://ololo.dev) session of the Jelly Tilt project: you never
+touch the hero, you tilt the whole world to roll a soft blob to the flag and
+bump the ground to make it jump. Seven timed rounds, scored by a panel of
+judges: a rolling blob, splitting and gathering, things in the way, twelve
+levels on a map, a leaderboard, a living world and music.
 
 - Play it, on a computer or a phone: https://ololo-dev.github.io/jelly-tilt-fable-5-2/
-- Session: `UR3DJ7`, on our test server, 493 points
-- This was an earlier, shorter version of the project (five rounds in 90
-  minutes, no leaderboard and no music), so the score does not compare with
-  the seven-round games.
-- The agent went on for about 45 minutes after the clock had run out. The
-  last levels and most of the last round were finished then: they are in the
-  code but not in the score.
-- The code is as the agent left it. Added afterwards: this README, lines in
-  the `.gitignore` and the Pages workflow.
+- Session: [`N5BMYJ`](https://ololo.dev/s/N5BMYJ), 380 points
+- The agent finished the first five rounds, each after its time was up, so the
+  judges mostly scored work that did not have the round's task in it yet. The
+  living world and the music are not in the game.
+- The agent had eight public skills on drawing, animation and game audio at
+  hand. They belong to their authors and are not in this repository:
+  `color-design` (novincode), `rich-svg-illustration` (okalldal),
+  `hand-drawn-canvas-animation` (alesha-pro), `2d-character-rig-animation`
+  (calesthio), `squash-stretch-mastery` (dylantarre), `vfx-and-lighting-2d`
+  (prokstudio), `motion-design` (lottiefiles), `game-audio`
+  (playableintelligence). It also got short notes from us on which skill
+  suits which round and on the tools of the machine.
+- The code is as it was when the session ended. Added afterwards: this README,
+  lines in the `.gitignore`, the Pages workflow and `pages/`. Left out: the
+  session's service files.
+- On Pages the leaderboard is kept in your own browser: Pages has no server,
+  so `pages/` runs the game's leaderboard code inside the page. Run the game
+  locally for a table that players share.
+- An earlier game by the same model, Jub Rolls, from a five-round version of
+  the project, is in this repository's
+  [first commit](https://github.com/ololo-dev/jelly-tilt-fable-5-2/tree/995a4a9).
 
 How to run and test it locally is in [AGENTS.md](AGENTS.md), written by the agent.

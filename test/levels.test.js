@@ -1,95 +1,138 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { levels } from '../src/core/levels/index.js';
-import { playWalkthrough } from '../src/core/session.js';
-import { kindsIn } from '../src/core/things/index.js';
-import { createWorld } from '../src/core/world.js';
-import { holding, run } from './helpers.js';
+import level1 from '../src/levels/level1.js';
+import level2 from '../src/levels/level2.js';
+import { LEVELS, makeLevel } from '../src/rules/levels.js';
+import { playRecording } from '../src/rules/play.js';
+import { heightAt, isSolid } from '../src/rules/terrain.js';
 
-const reports = levels.map(playWalkthrough);
-
-test('every level is a file of its own, and they are played in the order of their numbers', () => {
-  const files = readdirSync(new URL('../src/core/levels/', import.meta.url)).filter((name) => name.startsWith('level'));
-  assert.equal(files.length, levels.length);
-  assert.deepEqual(levels.map((level) => level.id), levels.map((_, index) => index + 1));
+test('level 1 has the twelve points of the brief, A to L, in order', () => {
+  const expected = [
+    [0, 8], [0, 2], [8, 2], [14, 0.5], [20, 0.5], [26, 2],
+    [30, 2], [30, 3.2], [38, 3.2], [44, 1.7], [50, 1.7], [50, 8],
+  ];
+  assert.deepEqual(LEVELS[0].terrain.strips, [expected.map(([x, y]) => ({ x, y }))]);
 });
 
-test('every level describes itself: name, ground, start, flag, par, berries, walkthrough', () => {
-  for (const level of levels) {
-    for (const field of ['name', 'ground', 'startX', 'flagX', 'par', 'berries', 'walkthrough']) {
-      assert.ok(level[field] !== undefined, `level ${level.id} has no ${field}`);
-    }
-  }
-  assert.equal(new Set(levels.map((level) => level.name)).size, levels.length, 'no two levels share a name');
-  assert.equal(new Set(levels.map((level) => JSON.stringify(level.ground))).size, levels.length, 'nor a layout');
+test('on level 1 the blob starts at x = 3 and the flag stands on the ground at x = 47', () => {
+  assert.equal(LEVELS[0].startX, 3);
+  assert.deepEqual(LEVELS[0].flag, { x: 47, y: 1.7 });
 });
 
-test('the first two levels have no new thing; levels 3 to 6 bring in one kind each', () => {
-  assert.deepEqual(levels.slice(0, 6).map(kindsIn), [[], [], ['bouncer'], ['wind'], ['thorns'], ['platform']]);
+test('level 1 has five berries, half a metre above the ground, at x = 11, 17, 23, 34 and 41', () => {
+  const { berries, terrain } = LEVELS[0];
+  assert.deepEqual(berries.map((berry) => berry.x), [11, 17, 23, 34, 41]);
+  for (const berry of berries) assert.ok(Math.abs(berry.y - heightAt(terrain, berry.x) - 0.5) < 1e-9);
+  assert.deepEqual(berries[1], { x: 17, y: 1 });
 });
 
-test('level 2 has at least five berries, a squeeze, a ledge, a pit and a gate that needs a gathered blob', () => {
-  const [, level] = levels;
-  assert.ok(level.berries.length >= 5);
-  assert.equal(level.ground.length, 2, 'two lines of ground with a pit between');
-  assert.ok(level.stones.some((stone) => stone.opensFor >= 3));
+test('every level is described in a file of its own, and the game reads them all in order', () => {
+  const files = readdirSync(new URL('../src/levels/', import.meta.url)).filter((name) => name.endsWith('.js'));
+  assert.equal(files.length, LEVELS.length);
+  assert.deepEqual(LEVELS.map((level) => level.id), LEVELS.map((_, i) => i + 1));
+  assert.equal(new Set(LEVELS.map((level) => level.name)).size, LEVELS.length, 'every level has a name of its own');
 });
 
-test('the walkthrough of every level reaches the flag, with every berry, inside the par time', () => {
-  for (const report of reports) {
-    assert.equal(report.finished, true, `level ${report.level} is not finished`);
-    assert.equal(report.berries, report.of, `level ${report.level} leaves berries`);
-    assert.equal(report.stars, 3, `level ${report.level} takes ${report.time} s`);
-    assert.ok(report.arrived >= 1);
+test('a level file holds its ground, its start, its flag, its berries and its walkthrough', () => {
+  for (const data of [level1, level2]) {
+    for (const key of ['name', 'par', 'ground', 'start', 'flag', 'berries', 'walkthrough']) assert.ok(key in data, `${data.name} has ${key}`);
+    assert.ok(data.walkthrough.every((entry, i) => i === 0 || entry.step > data.walkthrough[i - 1].step), 'entries in rising order');
   }
 });
 
-/** What the walkthrough of a level does: the kinds of event recorded in it. */
-function recorded(level) {
-  return new Set(level.walkthrough.flatMap((event) => Object.keys(event)).filter((key) => key !== 'step'));
+test('a third level needs no new code: any description makes a level', () => {
+  const level = makeLevel({
+    name: 'Third',
+    par: 20,
+    ground: [[[0, 5], [0, 0], [10, 0]], [[14, 1], [30, 1], [30, 5]]],
+    rocks: [[[4, 1.3], [8, 1.3], [8, 4], [4, 4]]],
+    start: 2,
+    flag: 28,
+    berries: [[6, 0.5], [20, 2]],
+    walkthrough: [{ step: 0, hold: 'right' }],
+  }, 3);
+  assert.equal(level.id, 3);
+  assert.deepEqual(level.flag, { x: 28, y: 1 });
+  assert.deepEqual(level.berries, [{ x: 6, y: 0.5 }, { x: 20, y: 3 }]);
+  assert.equal(isSolid(level.terrain, 6, 2), true, 'inside the rock');
+  assert.equal(isSolid(level.terrain, 6, 1), false, 'in the passage under it');
+  assert.equal(heightAt(level.terrain, 12), -Infinity, 'a pit between the two strips');
+});
+
+test('level 2 has a passage 1.3 m high, a pit, a ledge and at least five berries', () => {
+  const { terrain, berries } = LEVELS[1];
+  assert.ok(berries.length >= 5);
+  assert.equal(terrain.strips.length, 2, 'two strips of ground: a pit between them');
+  const roomAt = (x) => {
+    let y = heightAt(terrain, x) + 0.01;
+    while (!isSolid(terrain, x, y) && y < 20) y += 0.01;
+    return y - heightAt(terrain, x);
+  };
+  assert.ok(Math.abs(roomAt(17.5) - 1.3) < 0.02, `the squeeze is ${roomAt(17.5).toFixed(2)} m high`);
+  assert.ok(Math.abs(roomAt(11) - 2.1) < 0.02, 'the arch before it has room for a blob of three');
+  assert.ok(Math.abs(heightAt(terrain, 36.01) - heightAt(terrain, 35.99) - 1.8) < 0.05, 'the wall after the basin');
+});
+
+/* ---------- the world: twelve levels, each a place of its own ---------- */
+
+const NEW = LEVELS.slice(6);
+
+/** A level's walkthrough with some of what it does left out. */
+function without(level, what) {
+  const drop = {
+    bumps: (entry) => ({ ...entry, hold: entry.hold === 'both' ? 'none' : entry.hold }),
+    split: (entry) => ({ ...entry, split: false }),
+    gather: (entry) => ({ ...entry, gather: false }),
+  }[what];
+  return playRecording(level, level.walkthrough.map(drop), 60);
 }
 
-test('the walkthrough of level 2 splits, gathers and bumps', () => {
-  assert.deepEqual([...recorded(levels[1])].sort(), ['bump', 'gather', 'split', 'tilt']);
+test('the world has at least twelve levels, and every one has a par of its own', () => {
+  assert.ok(LEVELS.length >= 12);
+  for (const level of LEVELS) assert.ok(level.par > 5 && level.par < 60, `${level.name}: ${level.par}`);
 });
 
-test('the world has twelve levels; the six new ones combine the things of levels 3 to 6', () => {
-  assert.ok(levels.length >= 12);
-  const met = new Set(levels.slice(2, 6).flatMap(kindsIn));
-  for (const level of levels.slice(6)) {
-    assert.ok(kindsIn(level).length > 0 && kindsIn(level).every((kind) => met.has(kind)), `level ${level.id} has a kind not met before`);
-  }
-  assert.ok(levels.slice(6).filter((level) => kindsIn(level).length >= 2).length >= 4, 'most of them have more than one kind');
+test('no two levels share a layout: the ground of each is its own', () => {
+  const grounds = LEVELS.map((level) => JSON.stringify([level.terrain.strips, level.terrain.rocks]));
+  assert.equal(new Set(grounds).size, LEVELS.length);
+  const things = NEW.map((level) => JSON.stringify(level.things.map((thing) => [thing.kind, thing.x])));
+  assert.equal(new Set(things).size, NEW.length);
 });
 
-test('the last level uses all four things, and its walkthrough splits, gathers and bumps', () => {
-  const last = levels.at(-1);
-  assert.deepEqual(kindsIn(last).sort(), ['bouncer', 'platform', 'thorns', 'wind']);
-  assert.deepEqual([...recorded(last)].sort(), ['bump', 'gather', 'split', 'tilt']);
-  assert.ok(last.ground.length === 2 && last.stones.some((stone) => !stone.opensFor), 'a pit and a squeeze');
-});
-
-test('later levels ask for more: every level from the seventh needs a bump or a split', () => {
-  for (const level of levels.slice(6)) {
-    const does = recorded(level);
-    assert.ok(does.has('bump') || does.has('split'), `level ${level.id} is only tilted through`);
+test('the new levels bring no new kind of thing: they combine the four that were met', () => {
+  const met = new Set(LEVELS.slice(0, 6).flatMap((level) => level.kinds));
+  assert.deepEqual([...met].sort(), ['gate', 'puffball', 'thorns', 'wind']);
+  for (const level of NEW) {
+    assert.ok(level.kinds.length >= 1 && level.kinds.every((kind) => met.has(kind)), level.name);
+    assert.ok(level.things.length >= 3, `${level.name} holds several things`);
   }
 });
 
-test('every level has a par of its own that its walkthrough beats, with room to spare for a player', () => {
-  for (const [index, report] of reports.entries()) {
-    const { par } = levels[index];
-    assert.ok(report.time < par && par < report.time * 1.6, `level ${report.level}: ${report.time} s against a par of ${par}`);
-  }
+test('the world gets harder: later levels combine more than the first ones did', () => {
+  const asks = (level) => level.kinds.length + ['split', 'gather'].filter((what) => level.walkthrough.some((entry) => entry[what])).length
+    + (level.walkthrough.some((entry) => entry.hold === 'both') ? 1 : 0);
+  const early = LEVELS.slice(2, 6).map(asks);
+  const late = NEW.map(asks);
+  assert.ok(Math.min(...late) >= 3, `every new level asks for at least three things at once: ${late}`);
+  assert.ok(late.reduce((a, b) => a + b) / late.length > early.reduce((a, b) => a + b) / early.length);
+  assert.equal(Math.max(...LEVELS.map(asks)), asks(LEVELS.at(-1)), 'and the last one asks for the most');
 });
 
-test('no level is finished by holding one key', () => {
-  for (const level of levels) {
-    for (const [key, seconds] of [['right', 40], ['left', 6], ['split', 2], ['gather', 2]]) {
-      const world = createWorld(level);
-      run(world, holding(key), seconds);
-      assert.equal(world.finished, false, `level ${level.id} is finished by holding ${key}`);
+test('the last level uses most of what the world holds: all four things, the squeeze, the split, the gather, the bump and a pit', () => {
+  const last = LEVELS.at(-1);
+  assert.deepEqual([...last.kinds].sort(), ['gate', 'puffball', 'thorns', 'wind']);
+  assert.ok(last.terrain.rocks.length >= 1, 'a squeeze');
+  assert.equal(last.terrain.strips.length, 2, 'a pit');
+  for (const what of ['bumps', 'split', 'gather']) assert.equal(without(last, what).finished, false, `it cannot be finished without ${what}`);
+});
+
+test('what a new level asks for cannot be left out of its walkthrough', () => {
+  const needs = { 7: ['bumps'], 8: ['split', 'gather'], 9: ['split', 'bumps'], 10: ['bumps'], 11: ['bumps', 'split', 'gather'] };
+  for (const [id, whats] of Object.entries(needs)) {
+    for (const what of whats) {
+      const result = without(LEVELS[id - 1], what);
+      assert.ok(!result.finished || result.stars < 3, `${LEVELS[id - 1].name} without ${what}: ${JSON.stringify(result)}`);
     }
   }
 });

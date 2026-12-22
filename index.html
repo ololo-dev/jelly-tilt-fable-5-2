@@ -1,130 +1,174 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#7cc9cf" />
-    <title>Jub Rolls</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <main id="game" class="game" data-mode="play" data-demo="false" data-screen="map" data-asking="false" data-paused="false" data-calm="false" data-can-lean="false">
-      <canvas id="scene" class="scene" aria-label="A floating island of hills. Jub, a drop of plum jelly, rolls on it."></canvas>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#CDE9E4">
+  <title>Dollop — tilt the world, roll the jam</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 5c7 0 12 5 12 11.5 0 6-5 9.5-12 9.5S4 22.5 4 16.5C4 10 9 5 16 5z' fill='%23E5306B' stroke='%2315292E' stroke-width='2'/%3E%3Ccircle cx='12' cy='15' r='2' fill='%2315292E'/%3E%3Ccircle cx='20' cy='15' r='2' fill='%2315292E'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="play" data-screen="level">
+  <canvas id="world" aria-label="Dollop the jam blob in a level of hills"></canvas>
+  <div class="grain" aria-hidden="true"></div>
 
-      <header class="top">
-        <div class="title">
-          <strong>Jub Rolls</strong>
-          <span id="level">Level 1, First Hills</span>
+  <header class="top">
+    <button id="level" class="ticket" type="button" title="Back to the map (M)">
+      <span class="ticket-name"><b id="level-number">1</b> <span id="level-name">Morning Meadow</span></span>
+      <output id="time" class="ticket-time" aria-label="Time">0.00</output>
+      <span class="counts">
+        <span class="count" title="Berries eaten"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ink-berry" d="M8 5c3.3 0 5.4 1.7 5 4.8C12.6 12.6 10.4 14.6 8 14.6S3.4 12.6 3 9.8C2.6 6.7 4.7 5 8 5z"/><path class="ink-leaf" d="M8 5.6C6 3 4 3.2 3.2 4.4 5 6 6.8 5.9 8 5.6c1.2.3 3 .4 4.8-1.2C12 3.2 10 3 8 5.6z"/></svg><output id="berries" aria-label="Berries eaten">0/5</output></span>
+        <span class="count" title="Blobs left in the level"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ink-jam" d="M8 3c3.3 0 5.5 2.3 5.5 5.3S11.3 13 8 13 2.5 11.3 2.5 8.3 4.7 3 8 3z"/></svg><output id="left" aria-label="Blobs left in the level">1</output></span>
+        <span class="count" title="Blobs that came home"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ink-flag" d="M4.5 2.5v11.5M4.5 3l8 2.8-8 2.8"/></svg><output id="home" aria-label="Blobs that came home">0</output></span>
+      </span>
+    </button>
+    <svg id="minimap" class="minimap" role="img" aria-label="Where the blobs are in the level">
+      <path id="minimap-ground" class="minimap-ground"/>
+      <path id="minimap-flag" class="minimap-flag"/>
+      <path id="minimap-blobs" class="minimap-blob"/>
+    </svg>
+    <nav class="buttons">
+      <button id="to-map" class="button" type="button" title="Back to the map (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z" fill="none"/><path d="M9 4.5v13M15 6.5v13" fill="none"/></svg>
+        <span>Map</span><kbd>M</kbd>
+      </button>
+      <button id="demo" class="button" type="button" aria-pressed="false" title="Demo: the level plays itself (P)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M8 5.5v13l11-6.5z"/><path class="icon-stop" d="M7 7h10v10H7z"/></svg>
+        <span>Demo</span><kbd>P</kbd>
+      </button>
+      <button id="restart" class="button" type="button" title="Start again (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 12a6.5 6.5 0 1 1-2.2-4.9" fill="none"/><path d="M17.5 3.5v4.5h-4.5" fill="none"/></svg>
+        <span>Again</span><kbd>R</kbd>
+      </button>
+    </nav>
+  </header>
+
+  <p id="hint" class="hint">
+    <span class="hint-tilt hint-keys">Hold <kbd>←</kbd> or <kbd>→</kbd> to tilt the world. Hold both, let go: <b>bump!</b></span>
+    <span class="hint-tilt hint-touch">Hold a corner to tilt the world. Hold both, let go: <b>bump!</b></span>
+    <span class="hint-split hint-keys">Too big to fit? Press <kbd>S</kbd> or <kbd>↓</kbd> to <b>split</b> into singles.</span>
+    <span class="hint-split hint-touch">Too big to fit? Tap <b>Split</b> to burst into singles.</span>
+    <span class="hint-gather hint-keys">Hold <kbd>G</kbd> or <kbd>Shift</kbd> while they touch: they <b>gather</b> into one.</span>
+    <span class="hint-gather hint-touch">Hold <b>Gather</b> while they touch: they join into one.</span>
+    <span class="hint-demo hint-keys">The level is playing itself. Hold <kbd>←</kbd> or <kbd>→</kbd> to take the world back.</span>
+    <span class="hint-demo hint-touch">The level is playing itself. Hold a corner to take the world back.</span>
+    <span class="hint-watch">A run from the tables is playing. <b>Map</b> takes you back.</span>
+  </p>
+
+  <div id="charge" class="charge" role="meter" aria-label="Bump charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <i></i><span>bump</span>
+  </div>
+
+  <button id="pad-left" class="pad pad-left" type="button" aria-label="Tilt the world left">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 31 41 17"/><circle cx="15" cy="20.5" r="5.5"/></svg>
+    <kbd>A ←</kbd>
+  </button>
+  <button id="pad-right" class="pad pad-right" type="button" aria-label="Tilt the world right">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 17 41 31"/><circle cx="33" cy="20.5" r="5.5"/></svg>
+    <kbd>→ D</kbd>
+  </button>
+  <div class="acts">
+    <button id="pad-split" class="pad pad-act" type="button" aria-label="Split: every blob bursts into singles">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="30" r="6.5"/><circle cx="35" cy="30" r="6.5"/><circle cx="24" cy="13" r="6.5"/><path d="M24 24v5M20 25l-3 2M28 25l3 2"/></svg>
+      <span>Split</span><kbd>S ↓</kbd>
+    </button>
+    <button id="pad-gather" class="pad pad-act" type="button" aria-label="Gather: hold, and blobs that touch join into one">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="11"/><path d="M5 9l6 5M43 9l-6 5M24 3v6"/></svg>
+      <span>Gather</span><kbd>G ⇧</kbd>
+    </button>
+  </div>
+
+  <section id="finish" class="finish" aria-live="polite" hidden>
+    <h1 id="finish-title">Home!</h1>
+    <ol id="finish-stars" class="finish-stars" aria-label="Stars earned">
+      <li id="star-0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5-4.8-4.5 6.5-.8z"/></svg><span>home</span></li>
+      <li id="star-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5-4.8-4.5 6.5-.8z"/></svg><span><b id="finish-berries">0/5</b> berries</span></li>
+      <li id="star-2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5-4.8-4.5 6.5-.8z"/></svg><span>par <b id="finish-par">0.00</b></span></li>
+    </ol>
+    <p class="finish-time"><output id="finish-time">0.00</output><small>seconds</small></p>
+    <p class="finish-counts"><b id="finish-home">0</b> came home · <span id="finish-bumps">1 bump</span></p>
+    <p id="finish-note" class="finish-note"></p>
+    <p id="finish-place" class="finish-place"></p>
+    <div class="finish-buttons">
+      <button id="finish-map" class="button" type="button">Map <kbd>M</kbd></button>
+      <button id="again" class="button" type="button">Again <kbd>R</kbd></button>
+      <button id="finish-board" class="button" type="button">Tables <kbd>T</kbd></button>
+      <button id="next" class="button button-big" type="button" hidden>Next <kbd>Enter</kbd></button>
+    </div>
+  </section>
+
+  <section id="map" class="map" aria-label="The map of the world" hidden>
+    <svg id="map-scenery" class="map-scenery" aria-hidden="true" preserveAspectRatio="none"></svg>
+    <ol id="map-places" class="map-places"></ol>
+    <header class="map-head">
+      <h1 class="map-title">Dollop<small>tilt the world, roll the jam home</small></h1>
+      <p class="map-total" title="Stars earned in the whole world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5-4.8-4.5 6.5-.8z"/></svg><output id="map-total">0/36</output></p>
+      <button id="map-board" class="button" type="button" title="The tables: the best runs of everyone who plays here">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V9h4v10M10 19V5h4v14M15 19v-7h4v7M3.5 19.5h17" fill="none"/></svg>
+        <span>Tables</span>
+      </button>
+      <button id="forget" class="button" type="button" title="Forget every star and best time">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" fill="none"/></svg>
+        <span>Forget</span>
+      </button>
+    </header>
+  </section>
+
+  <section id="board" class="board" aria-label="The tables" hidden>
+    <div class="board-card">
+      <header class="board-head">
+        <div class="board-tabs" role="tablist">
+          <button id="board-tab-level" class="board-tab" type="button" role="tab" aria-selected="true">A level</button>
+          <button id="board-tab-world" class="board-tab" type="button" role="tab" aria-selected="false">The world</button>
         </div>
-
-        <div class="clock">
-          <p class="time" aria-label="Time"><span id="time">0.00</span><small>s</small></p>
-          <p class="par" aria-label="Par time">par <span id="par">0 s</span></p>
-          <p class="tilt" aria-label="Tilt"><i class="tilt-dial"></i><span id="tilt">0°</span></p>
-          <p class="counts">
-            <span class="count count-blobs" aria-label="Blobs left" title="Blobs left"><i></i><b id="blobs">1</b></span>
-            <span class="count count-berries" aria-label="Berries eaten" title="Berries eaten"><i></i><b id="berries">0/0</b></span>
-            <span class="count count-arrived" aria-label="Arrived at the flag" title="Arrived at the flag"><i></i><b id="arrived">0</b></span>
-          </p>
-          <canvas id="map" class="map" width="336" height="60" aria-label="Map of the level"></canvas>
-        </div>
-
-        <nav class="actions" aria-label="Game">
-          <button id="to-map" type="button" aria-label="Map" title="Map (M)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" /></svg>
-            <span class="label">Map</span><kbd>M</kbd>
-          </button>
-          <button id="restart" type="button" aria-label="Start again" title="Start again (R)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4h4" /></svg>
-            <span class="label">Start again</span><kbd>R</kbd>
-          </button>
-          <button id="demo" type="button" aria-label="Demo mode" aria-pressed="false" title="Demo mode (P)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 5.5v13l11-6.5z" /></svg>
-            <span class="label when-off">Watch demo</span><span class="label when-on">Take over</span><kbd>P</kbd>
-          </button>
-          <button id="pause" type="button" aria-label="Pause" aria-pressed="false" title="Pause (Space)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke-width="3" /></svg>
-            <span class="label when-off">Pause</span><span class="label when-on">Go on</span><kbd>Space</kbd>
-          </button>
-        </nav>
-
-        <p class="notice">The demo is playing. Tilt, or press <kbd>P</kbd>, to take over.</p>
-        <p class="paused" role="status" aria-live="polite">
-          <strong>Paused</strong>
-          <button id="go-on" type="button" class="main">Go on<kbd>Space</kbd></button>
-        </p>
+        <button id="board-close" class="button" type="button" aria-label="Close the tables">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none"/></svg>
+        </button>
       </header>
-
-      <section class="finish" role="status" aria-live="polite">
-        <h1>Flag reached</h1>
-        <ol class="earned">
-          <li id="star-finish" data-earned="false"><i class="star"></i><span>Finished</span><b id="finish-arrived">0 home</b></li>
-          <li id="star-berries" data-earned="false"><i class="star"></i><span>Every berry</span><b id="finish-berries">0/0</b></li>
-          <li id="star-par" data-earned="false"><i class="star"></i><span id="finish-par">Par 0 s</span><b id="finish-time">0.00 s</b></li>
-        </ol>
-        <p class="finish-note"><span id="finish-bumps">0 bumps</span><span class="by-demo">, played by the demo. Stars are kept for your own runs.</span></p>
-        <div class="finish-actions">
-          <button id="next" type="button" class="main">Next level<kbd>N</kbd></button>
-          <button id="again" type="button">Play again<kbd>R</kbd></button>
-          <button id="finish-map" type="button">Map<kbd>M</kbd></button>
-        </div>
-      </section>
-
-      <section class="world" aria-label="The map">
-        <header class="world-top">
-          <h1>Jub Rolls</h1>
-          <p>Tilt the island, bump it, and roll Jub home to the flag.</p>
-        </header>
-        <ol id="levels" class="tiles"></ol>
-      </section>
-
-      <section class="options" aria-label="Options">
-        <button id="sound" type="button" aria-label="Sound" aria-pressed="true" title="Sound (Q)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3.5v-11L7 10z" /><path class="waves" d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" /><path class="mute" d="M15 9.5l5 5M20 9.5l-5 5" /></svg>
-          <span class="label">Sound</span><kbd>Q</kbd>
+      <div class="board-which">
+        <button id="board-prev" class="button board-step" type="button" aria-label="The level before">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none"/></svg>
         </button>
-        <button id="lean" type="button" aria-label="Lean the phone to tilt the island" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(24 12 12)" /><path d="M3.5 8a9 9 0 0 1 3-4M20.5 16a9 9 0 0 1-3 4" /></svg>
-          <span class="label">Lean phone</span>
+        <h2 id="board-title">1 · Morning Meadow</h2>
+        <button id="board-next" class="button board-step" type="button" aria-label="The level after">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none"/></svg>
         </button>
-        <button id="calm" type="button" aria-label="Less motion" aria-pressed="false" title="Less motion (C)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M12 10.5v9M8.5 16l3.5 3.5 3.5-3.5" /></svg>
-          <span class="label">Less motion</span><kbd>C</kbd>
-        </button>
-        <button id="bones" type="button" aria-label="Show the ring and springs" aria-pressed="false" title="Show the ring and springs (B)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-dasharray="0.1 4.6" stroke-width="3.4" /></svg>
-          <span class="label">Show ring</span><kbd>B</kbd>
-        </button>
-        <button id="forget" type="button">Forget progress</button>
-        <p class="asking">
-          <span>Forget every star and best time?</span>
-          <button id="forget-yes" type="button" class="main">Forget</button>
-          <button id="forget-no" type="button">Keep</button>
-        </p>
-      </section>
-
-      <footer class="bottom">
-        <button id="pad-left" class="pad" type="button" aria-label="Tilt left" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" /></svg>
-          <span class="keys"><kbd>←</kbd><kbd>A</kbd></span>
-        </button>
-        <button id="pad-split" class="pad pad-small" type="button" aria-label="Split" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="3.2" /><circle cx="17" cy="8" r="3.2" /><circle cx="12" cy="17" r="3.2" /></svg>
-          <span class="name">Split</span>
-          <span class="keys"><kbd>↑</kbd><kbd>W</kbd></span>
-        </button>
-        <p class="hint">Hold a side to tilt the island. Hold both, then let go, to bump it. Split bursts a grown Jub, holding gather joins them. <kbd>Space</kbd> pauses.</p>
-        <button id="pad-gather" class="pad pad-small" type="button" aria-label="Gather, while held" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M3 4l3.5 3.5M21 4l-3.5 3.5M12 23v-3" /></svg>
-          <span class="name">Gather</span>
-          <span class="keys"><kbd>S</kbd><kbd>↓</kbd></span>
-        </button>
-        <button id="pad-right" class="pad" type="button" aria-label="Tilt right" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5l7 7-7 7" /></svg>
-          <span class="keys"><kbd>D</kbd><kbd>→</kbd></span>
-        </button>
+      </div>
+      <ol id="board-rows" class="board-rows"></ol>
+      <ol id="board-own" class="board-rows board-own" aria-label="Your own place"></ol>
+      <p id="board-note" class="board-note" aria-live="polite"></p>
+      <footer class="board-foot">
+        <span>Playing as <b id="board-name">nobody yet</b></span>
+        <button id="board-rename" class="button" type="button">Change</button>
       </footer>
-    </main>
-    <script type="module" src="src/ui/main.js"></script>
-  </body>
+    </div>
+  </section>
+
+  <div id="name-ask" class="confirm" role="dialog" aria-labelledby="name-label" hidden>
+    <form id="name-form" class="confirm-card" autocomplete="off">
+      <label id="name-label" for="name-input">What shall the tables call you?</label>
+      <input id="name-input" class="name-input" type="text" name="name" maxlength="12" enterkeyhint="done" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="1 to 12 characters">
+      <p id="name-error" class="name-error" aria-live="polite"></p>
+      <div class="finish-buttons">
+        <button id="name-later" class="button" type="button">Later</button>
+        <button id="name-ok" class="button button-big" type="submit">That is me</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
+    <div class="confirm-card">
+      <p id="confirm-text">Forget every star and best time, and close the levels again?</p>
+      <div class="finish-buttons">
+        <button id="confirm-no" class="button button-big" type="button">Keep them</button>
+        <button id="confirm-yes" class="button" type="button">Forget it all</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { startGame } from './src/app/game.js';
+    window.dollop = startGame(window);
+  </script>
+</body>
 </html>

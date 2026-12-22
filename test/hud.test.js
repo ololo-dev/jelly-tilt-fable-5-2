@@ -1,82 +1,190 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { level1 } from '../src/core/levels/level1.js';
-import { createSession, startDemo, stepSession } from '../src/core/session.js';
-import { readouts, showReadouts, STAR_AFTER } from '../src/ui/hud.js';
-import { BOTH, fakeParts, GATHER, LEFT, NONE, placeBlob, RIGHT } from './helpers.js';
+import { formatTime, makeHud, mapOf, readoutOf } from '../src/app/hud.js';
+import { makeSession } from '../src/app/session.js';
+import { STEP_HZ } from '../src/rules/constants.js';
+import { inputOf } from '../src/rules/walkthrough.js';
+import { LEVEL_1, LEVEL_2 } from './helpers/drive.js';
+import { fakeElement } from './helpers/fakePage.js';
 
-const PAGE = { screen: 'level', asking: false, bones: false };
+const ROLES = [
+  'root', 'time', 'levelNumber', 'levelName', 'berries', 'left', 'home', 'map', 'mapGround', 'mapFlag', 'mapBlobs',
+  'charge', 'padLeft', 'padRight', 'padSplit', 'padGather', 'demo', 'finish', 'finishTitle', 'finishTime',
+  'finishBerries', 'finishHome', 'finishBumps', 'finishStars', 'star0', 'star1', 'star2', 'finishPar', 'finishNote', 'next',
+];
+const IDLE = inputOf({ hold: 'none' });
 
-function played(held, steps) {
-  const session = createSession([level1]);
-  for (let i = 0; i < steps; i++) stepSession(session, held);
-  return session;
+function page() {
+  const el = {};
+  for (const role of ROLES) el[role] = fakeElement();
+  return el;
 }
 
-test('before the first tilt the clock reads zero and the world is level', () => {
-  const values = readouts(played(NONE, 30), PAGE);
-  assert.deepEqual(
-    { mode: values.mode, time: values.time, tilt: values.tilt, bumps: values.bumps },
-    { mode: 'play', time: '0.00', tilt: '0°', bumps: '0 bumps' },
-  );
+function run(session, entry, seconds) {
+  for (let i = 0; i < seconds * STEP_HZ; i++) session.step(inputOf(entry));
+}
+
+function shown(first = 0) {
+  const el = page();
+  const session = makeSession([LEVEL_1, LEVEL_2], first);
+  const hud = makeHud(el);
+  hud.update(session, IDLE);
+  return { el, session, hud };
+}
+
+test('times read in seconds with hundredths, and in minutes when they are long', () => {
+  assert.equal(formatTime(0), '0.00');
+  assert.equal(formatTime(7.5), '7.50');
+  assert.equal(formatTime(11.329), '11.33');
+  assert.equal(formatTime(83.2), '1:23.20');
+  assert.equal(formatTime(125.049), '2:05.05');
 });
 
-test('the time, the tilt and the held side follow the world', () => {
-  const values = readouts(played(LEFT, 90), { ...PAGE, bones: true });
-  assert.deepEqual(
-    { time: values.time, tilt: values.tilt, degrees: values.degrees, left: values.held.left, right: values.held.right, bones: values.bones },
-    { time: '0.75', tilt: '30°', degrees: -30, left: true, right: false, bones: true },
-  );
+test('the little map draws the level\'s own ground and flag', () => {
+  const map = mapOf(LEVEL_1);
+  assert.equal(map.viewBox, '-1 -9 52 10');
+  assert.ok(map.ground.startsWith('M0,-8 L0,-2 L8,-2 L14,-0.5'));
+  assert.ok(map.ground.endsWith('L50,1 L0,1 Z'));
+  assert.ok(map.flag.startsWith('M47,-1.7'));
 });
 
-test('the charge and the bumps are read out', () => {
-  const session = played(BOTH, 30);
-  assert.equal(readouts(session, PAGE).charge, '0.500');
-  stepSession(session, NONE);
-  assert.equal(readouts(session, PAGE).bumps, '1 bump');
+test('the map of a level with a pit and a rock shows both', () => {
+  const map = mapOf(LEVEL_2);
+  assert.equal(map.ground.split('Z').length - 1, 3, 'two strips of ground and one rock');
+  assert.ok(map.ground.includes('M8,-4.1'), 'the roof of the tunnel');
 });
 
-test('demo mode and the finish are modes of the page', () => {
-  const session = createSession([level1]);
-  startDemo(session);
-  stepSession(session, NONE);
-  assert.deepEqual([readouts(session, PAGE).mode, readouts(session, PAGE).held.right], ['demo', true]);
-  placeBlob(session.world, 46.5, 2.2);
-  stepSession(session, NONE);
-  assert.equal(readouts(session, PAGE).mode, 'finished');
+test('the page is set up from the level that is open', () => {
+  const { el } = shown(1);
+  assert.equal(el.levelNumber.textContent, '2');
+  assert.equal(el.levelName.textContent, 'Bramble Burrow');
+  assert.ok(el.mapGround.attributes.d.length > 20);
+  assert.equal(el.berries.textContent, '0/5');
 });
 
-test('the readouts are written onto the page', () => {
-  const parts = fakeParts();
-  showReadouts(parts, readouts(played(RIGHT, 120), { ...PAGE, bones: true }));
-  assert.equal(parts.root.dataset.mode, 'play');
-  assert.equal(parts.root.dataset.demo, 'false');
-  assert.equal(parts.root.style['--tilt'], '30deg');
-  assert.equal(parts.time.textContent, '1.00');
-  assert.equal(parts.tilt.textContent, '30°');
-  assert.equal(parts.finishTime.textContent, '1.00 s');
-  assert.equal(parts.finishBumps.textContent, '0 bumps');
-  assert.deepEqual([parts.padLeft.attributes['aria-pressed'], parts.padRight.attributes['aria-pressed']], ['false', 'true']);
-  assert.deepEqual([parts.demoButton.attributes['aria-pressed'], parts.bonesButton.attributes['aria-pressed']], ['false', 'true']);
+test('while playing it shows the clock, the berries, the blobs and what is held', () => {
+  const { el, session, hud } = shown();
+  assert.equal(el.time.textContent, '0.00');
+  assert.equal(el.root.dataset.mode, 'play');
+  assert.equal(el.root.dataset.hint, 'tilt');
+  assert.equal(el.left.textContent, '1');
+  assert.equal(el.home.textContent, '0');
+  assert.equal(el.finish.hidden, true);
+  assert.ok(el.mapBlobs.attributes.d.startsWith('M'), 'one dot on the map');
+  run(session, { hold: 'right' }, 3.5);
+  hud.update(session, inputOf({ hold: 'right', gather: true }));
+  assert.equal(el.time.textContent, '3.50');
+  assert.equal(el.berries.textContent, '1/5');
+  assert.equal(el.left.textContent, '2', 'one blob of two');
+  assert.ok('data-held' in el.padRight.attributes && 'data-held' in el.padGather.attributes);
+  assert.ok(!('data-held' in el.padLeft.attributes) && !('data-held' in el.padSplit.attributes));
 });
 
-test('paused, less motion and a phone that can lean are states of the page', () => {
-  const parts = fakeParts();
-  showReadouts(parts, readouts(played(NONE, 1), { ...PAGE, paused: true, calm: true, canLean: true, leaning: true, quiet: true }));
-  assert.deepEqual([parts.root.dataset.paused, parts.root.dataset.calm, parts.root.dataset.canLean], ['true', 'true', 'true']);
-  const pressed = (name) => parts[`${name}Button`].attributes['aria-pressed'];
-  assert.deepEqual(['pause', 'calm', 'lean', 'sound'].map(pressed), ['true', 'true', 'true', 'false']);
-  showReadouts(parts, readouts(played(NONE, 1), PAGE));
-  assert.deepEqual(['pause', 'calm', 'lean', 'sound'].map(pressed), ['false', 'false', 'false', 'true']);
+test('the charge of the bump fills its meter', () => {
+  const { el, session, hud } = shown();
+  run(session, { hold: 'both' }, 0.25);
+  hud.update(session, inputOf({ hold: 'both' }));
+  assert.equal(el.charge.style.values['--charge'], '0.50');
+  assert.equal(el.charge.attributes['aria-valuenow'], '50');
+  assert.ok('data-on' in el.charge.attributes && !('data-full' in el.charge.attributes));
+  run(session, { hold: 'both' }, 0.25);
+  hud.update(session, inputOf({ hold: 'both' }));
+  assert.ok('data-full' in el.charge.attributes);
 });
 
-test('while the phone leans the world, the pads show the thumbs and not the lean', () => {
-  const values = readouts(played(RIGHT, 10), { ...PAGE, touched: GATHER });
-  assert.deepEqual([values.held.right, values.held.gather], [false, true]);
+test('the hint tells the next thing worth knowing: tilt and bump, then split, then gather', () => {
+  const { el, session, hud } = shown(1);
+  run(session, { hold: 'both' }, 0.5);
+  run(session, { hold: 'none' }, 0.1);
+  hud.update(session, IDLE);
+  assert.equal(el.root.dataset.hint, 'off', 'the player has bumped');
+  run(session, { hold: 'right' }, 5);
+  hud.update(session, IDLE);
+  assert.equal(el.root.dataset.hint, 'split', 'a grown blob at the squeeze');
+  run(session, { hold: 'none', split: true }, 0.1);
+  hud.update(session, IDLE);
+  assert.equal(el.root.dataset.hint, 'gather', 'singles');
+  assert.equal(el.left.textContent, '3');
+  session.toggleDemo();
+  hud.update(session, IDLE);
+  assert.equal(el.root.dataset.hint, 'demo');
 });
 
-test('the stars show one after another, in the order of the card', () => {
-  assert.deepEqual(Object.keys(STAR_AFTER), ['finish', 'berries', 'par']);
-  const times = Object.values(STAR_AFTER);
-  assert.ok(times[0] < times[1] && times[1] < times[2]);
+test('after the level the card shows the time, the berries out of all, and how many came home', () => {
+  const { el, session, hud } = shown();
+  session.toggleDemo();
+  run(session, { hold: 'none' }, 13);
+  hud.update(session, IDLE);
+  assert.equal(el.finish.hidden, false);
+  assert.equal(el.finishTime.textContent, '11.00');
+  assert.equal(el.finishBerries.textContent, '5/5');
+  assert.equal(el.finishHome.textContent, '6');
+  assert.equal(el.finishBumps.textContent, '1 bump');
+  assert.equal(el.finishTitle.textContent, 'That is the way!');
+  assert.equal(el.finishPar.textContent, '15.00', 'the time stands against the par');
+  assert.equal(el.finishStars.dataset.earned, '3');
+  assert.equal(el.finishNote.textContent, 'Watched, not earned: play it yourself for the stars.');
+  assert.equal(el.next.hidden, false, 'the next level is offered');
+  assert.equal(el.left.textContent, '0');
+  assert.equal(el.root.dataset.hint, 'off');
+});
+
+test('the card shows the stars one by one: finished, every berry, inside the par', () => {
+  const { el, session, hud } = shown();
+  hud.update(session, IDLE);
+  assert.equal(el.finishStars.dataset.earned, '0');
+  for (const star of [el.star0, el.star1, el.star2]) assert.equal(star.attributes['data-earned'], undefined);
+  // By hand, and late: back to the wall first, then the way of the walkthrough without its berries' star... it eats them all the same.
+  run(session, { hold: 'left' }, 6);
+  run(session, { hold: 'right' }, 8);
+  run(session, { hold: 'both' }, 0.5);
+  run(session, { hold: 'right' }, 5);
+  hud.update(session, IDLE);
+  assert.equal(session.world.finished, true);
+  assert.deepEqual([el.star0, el.star1, el.star2].map((star) => star.attributes['data-earned']), ['', '', undefined]);
+  assert.equal(el.finishStars.dataset.earned, '2');
+  assert.equal(el.finishNote.textContent, 'Your best run of this level.');
+  const first = session.result.time;
+  session.restart();
+  run(session, { hold: 'left' }, 9);
+  run(session, { hold: 'right' }, 8);
+  run(session, { hold: 'both' }, 0.5);
+  run(session, { hold: 'right' }, 5);
+  hud.update(session, IDLE);
+  assert.equal(el.finishNote.textContent, `Your best: ${formatTime(first)} s.`, 'a slower run is told what the best one was');
+});
+
+test('a run watched from the tables is announced as whose it is', () => {
+  const { el, session, hud } = shown();
+  session.watchRun(0, LEVEL_1.walkthrough, '<b>Ann</b>');
+  hud.update(session, IDLE);
+  assert.equal(el.root.dataset.hint, 'watch');
+  run(session, { hold: 'none' }, 13);
+  hud.update(session, IDLE);
+  assert.equal(el.finishTitle.textContent, 'The run of <b>Ann</b>', 'as text');
+  assert.equal(el.finishNote.textContent, 'A run from the tables.');
+  assert.equal(el.next.hidden, true);
+});
+
+test('what the HUD shows is plain values; bumps are counted in words', () => {
+  const session = makeSession([LEVEL_1]);
+  const readout = readoutOf(session, IDLE);
+  assert.equal(readout.bumps, '0 bumps');
+  assert.equal(readout.title, 'Home!');
+  assert.equal(readout.next, false);
+  assert.equal(readout.held, '');
+  for (const value of Object.values(readout)) assert.ok(['string', 'boolean'].includes(typeof value));
+});
+
+test('the page is written to only when something shown has changed', () => {
+  const { el, session, hud } = shown();
+  let writes = 0;
+  el.time = { set textContent(value) { writes++; } };
+  hud.update(session, IDLE);
+  hud.update(session, IDLE);
+  assert.equal(writes, 0, 'nothing changed');
+  run(session, { hold: 'right' }, 0.5);
+  hud.update(session, IDLE);
+  hud.update(session, IDLE);
+  assert.equal(writes, 1);
 });

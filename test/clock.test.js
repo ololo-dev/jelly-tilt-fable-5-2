@@ -1,41 +1,60 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STEP_RATE, STEP_SECONDS } from '../src/core/constants.js';
-import { createStepClock } from '../src/ui/clock.js';
+import { makeClock } from '../src/app/clock.js';
 
-/** Steps taken over a second of wall time, drawn at `pictures` a second. */
-function stepsInASecond(pictures) {
-  const clock = createStepClock(STEP_SECONDS);
+const STEP = 1 / 240;
+
+function stepsOver(seconds, framesPerSecond) {
+  const clock = makeClock(STEP, 240);
   let steps = 0;
-  for (let i = 0; i <= pictures; i++) steps += clock.stepsDue(5000 + (i * 1000) / pictures);
+  for (let frame = 0; frame <= seconds * framesPerSecond; frame++) steps += clock.stepsDue(frame / framesPerSecond);
   return steps;
 }
 
-test('a second of wall time is 120 steps however fast the page draws', () => {
-  for (const pictures of [144, 60, 30, 10, 4]) assert.equal(stepsInASecond(pictures), STEP_RATE);
+test('the first picture starts the clock and owes no steps', () => {
+  const clock = makeClock(STEP, 240);
+  assert.equal(clock.stepsDue(123.4), 0);
 });
 
-test('the first picture takes no step', () => {
-  assert.equal(createStepClock(STEP_SECONDS).stepsDue(123456), 0);
-});
-
-test('time too short for a step is kept for the next picture', () => {
-  const clock = createStepClock(STEP_SECONDS);
+test('a page that draws 60 pictures a second takes 4 steps per picture', () => {
+  const clock = makeClock(STEP, 240);
   clock.stepsDue(0);
-  assert.equal(clock.stepsDue(5), 0);
-  assert.equal(clock.stepsDue(10), 1);
+  assert.equal(clock.stepsDue(1 / 60 + 1e-9), 4);
+  assert.equal(clock.stepsDue(2 / 60 + 1e-9), 4);
 });
 
-test('a long gap is not replayed beyond a second', () => {
-  const clock = createStepClock(STEP_SECONDS);
-  clock.stepsDue(0);
-  assert.equal(clock.stepsDue(60000), STEP_RATE);
+test('fewer pictures, the same distance: every frame rate covers the same steps in a second', () => {
+  for (const fps of [144, 60, 30, 12, 5]) {
+    const steps = stepsOver(3, fps);
+    assert.ok(Math.abs(steps - 720) <= 1, `${fps} fps took ${steps} steps in 3 s`);
+  }
 });
 
-test('after a rest the hidden time is forgotten', () => {
-  const clock = createStepClock(STEP_SECONDS);
+test('uneven pictures lose no time: the remainder is carried to the next one', () => {
+  const clock = makeClock(STEP, 240);
   clock.stepsDue(0);
-  clock.rest();
-  assert.equal(clock.stepsDue(900), 0);
-  assert.equal(clock.stepsDue(1000), 12);
+  let steps = 0;
+  for (const now of [0.007, 0.031, 0.04, 0.11, 0.25, 0.5]) steps += clock.stepsDue(now);
+  assert.equal(steps, 120);
+});
+
+test('a page that slept does not fast-forward: at most a second of steps at once', () => {
+  const clock = makeClock(STEP, 240);
+  clock.stepsDue(0);
+  assert.equal(clock.stepsDue(30), 240);
+  assert.equal(clock.stepsDue(30 + 1 / 60 + 1e-9), 4, 'and the rest of the nap is forgotten');
+});
+
+test('a paused clock skips the time until the next picture', () => {
+  const clock = makeClock(STEP, 240);
+  clock.stepsDue(0);
+  clock.pause();
+  assert.equal(clock.stepsDue(100), 0);
+  assert.equal(clock.stepsDue(100.5), 120);
+});
+
+test('a clock that runs backwards owes nothing', () => {
+  const clock = makeClock(STEP, 240);
+  clock.stepsDue(10);
+  assert.equal(clock.stepsDue(9), 0);
 });

@@ -1,4 +1,7 @@
 node_modules/
 coverage/
-.ololo/
+.DS_Store
+data/
 _site/
+.ololo/
+.claude/

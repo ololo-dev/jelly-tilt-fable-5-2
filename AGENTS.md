@@ -1,238 +1,239 @@
-# Jub Rolls
+# Dollop
 
-A browser game where the player never touches the hero. Jub, a soft drop of
-plum jelly, rests on a floating island seen from the side. The player tilts
-the whole island to make Jub roll and bumps it to make Jub jump. Berries make
-Jub grow, a split bursts it into singles, a gather joins them again. Twelve
-levels on a map, with drums, wind, thorns and rafts in the way, three stars
-to earn on each, and progress that is kept. Jub has a face that shows what
-happens to it, every happening has a sound, the game can be paused, a phone
-can be leaned to tilt the island, and the picture can be calmed for players
-who ask for less motion.
+A browser game where the player never touches the hero. Dollop, a soft spoonful
+of raspberry jam, rests in a level of hills seen from the side. The player tilts
+the whole world to make it roll and bumps the world to make it jump. Berries
+make it grow; it bursts into singles to pass a squeeze and gathers again on the
+other side. On the way it meets puffballs that throw it, wind that carries the
+light, thorns that cost a single and gates that open under weight. Twelve levels
+stand on a drawn map; each gives up to three stars, and what was earned is kept.
+Finished runs go to a leaderboard shared by everyone on the same server, which
+plays every run itself before it enters it.
 
 ## Commands
 
-```
-run: node bin/serve.js
-test: node --test
-coverage: node --test --experimental-test-coverage
-play: node bin/play.js
-```
+run: `npm start`
+test: `npm test`
+coverage: `npm run coverage`
+play: `node bin/play.js`
 
-- `run:` serves the game at http://localhost:5173 (set `PORT` to change it; if
-  the port is taken a free one is picked and printed). `/?level=3` opens that
-  level if it is open; `/?demo` starts the walkthrough of the level.
-- `test:` runs the unit tests with Node's own test runner. Nothing to install.
-- `coverage:` runs the same tests with Node's coverage report.
-- `play:` plays the walkthrough of every level with no browser and prints one
-  line of JSON for each:
-  `{"level":7,"name":"Skipping Drums","finished":true,"time":…,"bumps":…,"berries":…,"of":…,"arrived":…,"things":["thorns","bouncer"],"stars":3}`.
-- `npm run record` (needs `npm install` first, for Playwright) records the
-  screencasts and stills in `docs/`; `node scripts/record.js life` records
-  one folder.
+- `npm start` serves the game at <http://localhost:8137> (set `PORT` to move it)
+  and keeps the leaderboard in `data/board.json` (set `BOARD_FILE` to move it).
+- `npm test` runs the unit tests with Node's own test runner: no browser needed.
+- `npm run coverage` runs the same tests under c8 and writes `coverage/`.
+- `node bin/play.js` plays every level's walkthrough with no browser and prints
+  one line of JSON for each:
+  `{"level":4,"name":"Whistling Gap","finished":true,"time":…,"bumps":…,"berries":…,"of":…,"arrived":…,"things":["wind"],"stars":3}`.
+- `npm run test:browser` checks the scenarios that need a real page (layout on
+  narrow screens, real keys and touches, the page's clock) in headless Chromium.
+- `npm run capture` records the screencasts and stills of `docs/` (`node tools/capture.js split`
+  records one folder).
+- `node tools/shot.js <dir> [--size 375x667] [--touch] [--video x.webm] step…`
+  takes any picture or recording of the running game (steps: see `tools/browser.js`).
+- `npm run lint` checks the code with ESLint.
+
+Install once with `npm install`. Playwright is pinned to 1.65.2, whose Chromium
+is already on this machine; do not download browsers.
 
 ## Stack
 
-- Plain JavaScript ES modules, no build step and no runtime dependencies. The
-  browser loads `src/` as it is; Node runs the same files.
-- Node 22 or newer: `node:test` for tests, `node:http` for the static server.
-- Canvas 2D for the picture, DOM for the readouts, the map and the controls.
-- Web Audio for the sounds: oscillators and noise, made in `src/ui/sound.js`.
-  No sound file is loaded.
-- Playwright is the only dev dependency. It is used by `scripts/record.js` and
-  by nothing else.
-- No physics library: the soft body is about 200 lines in `src/core/blob.js`.
+- Plain JavaScript ES modules, no build step. The browser and Node load the very
+  same files, so the rules the page plays by are the rules the tests and the
+  `play:` command run.
+- Canvas 2D for the world, HTML and CSS for the readouts and the touch controls.
+- No physics library: the soft body is about a hundred lines of our own.
+- Dev tools only: `c8` (coverage), `eslint`, `playwright` (browser tests, captures).
 
 ## Layout
 
 ```
-index.html, styles.css   the page: canvas, readouts, map, finish card, touch pads
-bin/serve.js             run:  static file server
-bin/play.js              play: every walkthrough without a browser
-src/core/                the rules of the world. No DOM, no canvas, no clock.
-  constants.js           the numbers of the brief (gravity, tilt, bump, step)
-  lean.js                tilt angle -> gravity direction
-  terrain.js             ground lines, stones and boxes: nearest surface of a point
-  blob.js                the soft body: ring of points, springs, pressure, size
-  crowd.js               several blobs: pushing apart, burst into singles, join
-  world.js               one level in play: tilt, bump, split, gather, berries, home, lost
-  things/                the kinds of thing a level can place
-    index.js             the registry: place a level's things, let them act
-    bouncer.js           a drum: ground that bounces
-    wind.js              a box of moving air
-    thorns.js            a patch that costs a single
-    platform.js          a raft, a lift or a tray that moves
-  walkthrough.js         recorded tilts, bumps, splits and gathers -> held keys
-  progress.js            stars, best times, which levels are open
-  session.js             what the page and `play:` both drive: levels, restart, demo
-  levels/                one file for each level, and index.js with their order
-src/ui/                  the browser side. Reads the world, never changes rules.
-  main.js                finds the page's elements and starts the app
-  app.js                 one frame: steps by the clock, camera, picture, readouts, sounds;
-                         pause, and the player's choices
-  clock.js               wall time -> fixed steps
-  controls.js            keys and touch pads -> held controls and actions
-  tilting.js             the lean of the phone -> the tilt controls to hold
-  happenings.js          what happened in a step: landings, bumps, berries, splits, ...
-  mood.js                how each blob feels: its face, its gaze, its blink, its jiggle
-  sound.js               the voices of the happenings and the rumble of rolling
-  camera.js              follow the blobs, lean the picture, jolt on a bump; or stay calm
-  hud.js                 readouts: time, par, counts, charge, the stars of the finish card
-  map.js                 the map of levels
-  store.js               progress and settings kept in the browser's storage
-  render/                canvas drawing: sky, island, things, props, flag, jub, pull (the
-                         arrows of gravity), pointers, minimap
-test/                    node:test suites, one per module; helpers.js has the stand-ins
-scripts/record.js        records docs/ with Playwright
-docs/                    a screencast (webm) and stills for each round: demo, split,
-                         things, world, life
+index.html, styles.css   the page: one canvas, readouts, touch controls
+src/levels/              the levels, one file each: pure data
+  level1.js                Morning Meadow: the twelve points of the brief
+  level2.js                Bramble Burrow: arch, squeeze, basin, wall, pit
+  level3.js                Puffball Hollow: brings in the puffball
+  level4.js                Whistling Gap: brings in the wind
+  level5.js                Prickle Lane: brings in thorns
+  level6.js                The Weighbridge: brings in the gate and its plate
+  level7.js                Thistle Springs: puffballs over beds of thorns
+  level8.js                Gusty Hollow: headwinds only the heavy pass, a draught only the light ride
+  level9.js                Bramble Loft: singles float on a draught between thorns below and above
+  level10.js               Counterweight: a puffball throws the blob onto a plate that opens a far gate
+  level11.js               Switchback: three storeys, climbed by puffball, bump and draught
+  level12.js               Jam Summit: the last one, with most of it
+src/rules/               the rules of the world. No DOM, no canvas, no clock.
+  constants.js             the numbers of the briefs (gravity, tilt, bump, step)
+  terrain.js               strips of ground and rocks: solid test, contacts
+  softbody.js              one blob: ring of points, springs, pressure, size
+  crowd.js                 blobs together: pushing apart, burst, join
+  things.js                the kinds of thing a level can hold; lets them act
+  things/puffball.js         a cushion that throws a blob back higher than it fell
+  things/wind.js             air that pushes every blob with the same force
+  things/thorns.js           a touch costs a blob one single and throws it back
+  things/gate.js             a plate that weighs blobs, a gate that sinks for good
+  world.js                 one fixed step: tilt, things, bump, split, gather,
+                           berries, lost and home
+  levels.js                turns a level file into a level; the list of levels
+  walkthrough.js           what a recording holds at each step
+  play.js                  plays a recording (a walkthrough, a player's run) to the end
+  stars.js                 the three stars of a run; which of two runs is better
+  progress.js              the best run of every level; which levels are open
+src/board/               the leaderboard's own rules. No DOM, no clock, no files.
+  names.js                 what a name is (1 to 12 characters); the name of the house
+  tables.js                best run per name and level; ranking; the table of the world
+  judge.js                 reads a run that was sent, plays its recording, says what it gives
+  board.js                 the tables with the judge in front and the house runs seated
+src/server/              what only the server does
+  api.js                   /api/board, /api/run, /api/runs over HTTP
+  keep.js                  the tables in a file, written whole or not at all
+src/view/                the drawing. Reads world state, never changes it.
+  palette.js               colour roles (one light, value groups, one loud colour)
+  ink.js                   the hand in the line: seeded noise, brush strokes
+  camera.js                world-to-screen transform that leans with the tilt
+                           and backs off to keep every blob in view
+  scenery.js               sky, far hills, ground, rocks, hollows, pits, flag
+  berryArt.js              the berries
+  thingArt.js              the things: cap, moving air, bramble, slab with pips
+  actor.js                 a blob's acting: poses of the face, eased, blinks, gaze
+  blobArt.js               a blob drawn over its ring; arrows to blobs out of view
+  effects.js               dust, ticks, bits, numbers: answers to world events
+  renderer.js              one frame, back to front; routes events to answers
+  mapArt.js                the map as a picture: ridges, path, landmarks, laid out for a screen
+src/app/                 the browser glue
+  clock.js                 fixed steps owed by the wall clock
+  input.js                 keys and touch into one {left, right, split, gather}
+  session.js               which level is open, its world, who holds it; records the run
+  store.js                 keeps progress and the player's name in the browser
+  boardClient.js           asks the server for tables, sends runs; null when out of reach
+  nameAsk.js               the question for a name: once, 1 to 12 characters
+  sender.js                sends a finished run; the line on the card about its place
+  boardScreen.js           the tables on the page: a level's, the world's, watch a run
+  mapScreen.js             the map on the page: a button for every level in the picture
+  hud.js                   readouts, little map, charge meter, hints, the card with the stars
+  game.js                  startGame(window): map or level, wires it all to the page
+bin/play.js              the `play:` command
+tools/serve.js           the server for `run:`: the game's files and the leaderboard
+tools/browser.js         headless Chromium on the real game: films, snapshots
+tools/shot.js            any picture or recording, from the command line
+tools/capture.js         the screencasts and stills of docs/
+tools/browser-check.js   scenario checks against the real page
+test/                    unit tests (node:test), one file per module
+test/helpers/            driving a world; stand-ins for canvas and page
+docs/demo/, docs/split/, docs/things/, docs/world/, docs/board/   recordings of the game, with stills
 ```
 
-## Rules of the world
+## A level file
 
-- Units are metres and seconds; x runs right, y runs up.
-- The world moves in fixed steps of 1/120 s (`STEP_RATE`), each split into four
-  substeps for the springs. The page turns wall time into steps in
-  `src/ui/clock.js`: a slow page draws fewer pictures, not a slower game.
-- The rules run in the level's own frame. Tilting does not move the ground; it
-  turns gravity by the tilt angle (`src/core/lean.js`), and the picture is
-  drawn turned by the same angle so that gravity always points down the screen.
-- A blob is a ring of 20 point masses. Neighbours are tied by edge springs,
-  second neighbours by brace springs, and points a third of the way round by
-  struts. The pressure of the area inside pushes out on every edge and rises
-  when the blob is squashed. The ground acts on each point on its own: a point
-  under a surface is put back on it, loses its speed into it and is slowed
-  along it by friction.
-- A blob of size n has n times the body of a single and is √n metres across.
-  Its springs, pressure and mass grow with it, so it is as soft as a single; on
-  the ground it is heavier going, so a grown blob does not roll over a ledge on
-  a run-up alone.
-- A berry is eaten by the blob that touches it. Split bursts every blob into
-  singles, which push apart. While gather is held, blobs that touch join and
-  their sizes add up. A blob within 1 m of the flag has arrived; one that falls
-  10 m below the lowest ground is lost. When none is left the level is
-  finished, or starts over if none arrived.
-- A stone is a solid box; with `opensFor: n` it is a gate that gives way when
-  a blob of at least that size leans on it. A stone hung 1.3 m over the ground
-  is a squeeze: singles pass, a blob of three or more does not.
-- A blob is "on the ground" when a point touched a surface that faces up
-  during the last step, or when it is on a drum. Only then does a bump throw it.
-- The core uses only `+ - * /` and `Math.sqrt`, so every JS engine gets the
-  same numbers and every walkthrough always ends on the same step.
-- The clock of a level starts with its first key.
-
-## Things
-
-A thing is a rule in `src/core/things/`: `place(spec, terrain)` makes it from
-its entry in the level, `act(thing, world)` runs every step, on every blob the
-same way. A level places things as it places berries:
+A level is one file in `src/levels/` and one line in the list of
+`src/rules/levels.js`; nothing else knows about it. Points are `[x, y]` in metres.
 
 ```js
-things: [
-  { kind: 'bouncer', x: 11.5, y: 2.5, width: 4, height: 0.5, bounce: 2.4 },
-  { kind: 'wind', x: 38, y: -4, width: 5, height: 14, push: [0, 13] },
-  { kind: 'thorns', x: 24, y: 6.5, width: 2.5, height: 0.4 },
-  { kind: 'platform', x: 50, y: 5.5, width: 4, height: 5, to: [50, 1.5], seconds: 3, rest: 2.5 },
-],
+export default {
+  name: 'Bramble Burrow',
+  par: 28,                                           // seconds: a run within it earns the third star
+  ground: [[[0, 9], [0, 2], …], [[47.4, 2.2], …]],  // strips, left to right; a gap is a pit
+  rocks: [[[8, 4.1], [15, 4.1], …]],                // closed outlines: roofs, overhangs
+  start: 3,                                          // the blob rests on the ground here
+  flag: 56,                                          // the flag stands on the ground here
+  berries: [[10.5, 0.9], …],                         // x, height above the ground
+  things: [{ kind: 'puffball', x: 9.2, lift: 3 }, …], // kind, place, its own numbers (optional)
+  walkthrough: [{ step: 0, hold: 'right' }, { step: 1200, hold: 'right', split: true }, …],
+};
 ```
 
-- `bouncer`: a drum. The box is the give of its skin. It pushes back on every
-  point in it, harder the deeper, and `bounce` times as hard on the way up: a
-  blob that drops on it leaves faster than it came, one that rolls on is held.
-- `wind`: the points inside the box are pushed by `push` (m/s² for a single).
-  A grown blob has less skin for its weight and is pushed less.
-- `thorns`: a blob that comes down on the patch loses one single and is thrown
-  off it, away from the middle of the patch.
-- `platform`: a solid box that glides to `to` in `seconds`, rests `rest`
-  seconds and glides back. With a `rim` it is a tray with a wall on each end.
+## Rules of the world, in short
 
-One more thing of a kind is one more entry; a new kind is a new file and a line
-in `things/index.js`, plus its picture in `src/ui/render/things.js`.
+- Lengths in metres, x right, y up. Fixed step: 1/240 s. Everything in
+  `src/rules` advances only through `stepWorld(world, input)`; time is a count
+  of steps, never a clock reading, so a run is the same on every machine.
+- Tilt runs from −30° to +30° at 60°/s toward the held side, back to level when
+  released. Gravity is 10 m/s² and leans with the tilt in the level's frame.
+- Both sides held together charge the bump (full after 0.5 s); letting go
+  throws a grounded blob up along the level's own "up" at 7 m/s × charge.
+- The blob is a ring of 24 point masses joined by skin springs and inflated by
+  the pressure of its body, around a heavy core on soft spokes. The ground
+  pushes on each ring point; that alone is what flattens the blob.
+- Air drag and a steady rolling resistance bring a blob left alone to rest.
+- The clock starts with the first touch of the world and stops when the level
+  is finished.
+- A blob that touches a berry eats it and is one bigger. A blob of size n has n
+  times the body of a single (√n m across) and is a scaled copy of one.
+- Split (one press) bursts every blob into singles; they are born small inside
+  it, fill out and push one another apart. While gather is held, blobs that
+  touch join and their sizes add up.
+- A blob 10 m below the lowest ground is lost; when none is left and none came
+  home the level starts over. A blob within 1 m of the flag pole is home: it is
+  counted by its size and leaves. The level is finished when no blob is left.
 
-## Levels, stars and progress
+## The world, in short
 
-- A level is a file in `src/core/levels/`: `id`, `name`, `ground` (one line of
-  points, or several with pits between them), `stones`, `startX`, `flagX`,
-  `par`, `berries`, `things` and `walkthrough`. A new level is a new file and
-  a line in `levels/index.js`.
-- A walkthrough is a list of events, each at its own step:
-  `{ step, tilt: 'left' | 'right' | 'level' }`, `{ step, bump: steps }`,
-  `{ step, split: true }`, `{ step, gather: steps }`. Demo mode and `play:`
-  feed it through the same `stepSession` the player's keys go through.
-- Up to three stars a level: finishing, every berry, and the par time. Every
-  walkthrough earns all three, and no level is finished by holding one key
-  (`test/levels.test.js` checks both for every level).
-- A level opens when the one before it is finished. Stars and best times are
-  kept in the browser's `localStorage`. A level the demo finished opens the
-  next one, but stars and times are kept only for the player's own runs.
+- A run earns up to three stars: one for finishing, one for eating every berry,
+  one for finishing within the level's `par`. Every walkthrough earns all three.
+- Level 1 is open from the start; a level opens when the one before it is
+  finished. The best run of a level (more stars, then the shorter time) is kept
+  in the browser's local storage; `Forget` on the map clears it, after asking.
+- The game opens on the map: the levels stand along a path that climbs ridges
+  of hills, folded into more rows on a narrow screen. A closed level is grey,
+  locked and does not answer; the path is worn as far as the player has come.
+- Demo mode plays the walkthrough of the open level and opens the next one, but
+  earns no stars: those are for runs played by hand from the first step.
+- What the player holds is recorded as a walkthrough-shaped list; `playRecording`
+  plays any such list under the rules and returns the same result as the page.
 
-## Life
+## The leaderboard, in short
 
-Everything in this section is on the page's side. The rules know nothing of
-it, and `play:` prints what it printed before it was there.
+- A run is sent as its recording: `POST /api/runs {name, level, recording}`. The
+  server plays the recording with `playRecording` (the very function the page and
+  `play:` use) and enters the time and stars that gives. What does not reach the
+  flag enters nothing; a recording whose last step lies beyond 180 s of play is
+  refused without being played. Claimed times and stars are not even read.
+- A level's table: the ten best runs, one per name: more stars, then the shorter
+  time, then the earlier run. The world's table: the ten best names by the stars
+  of all their levels, then by the sum of their best times.
+- Every level's table starts with the house run: the level's walkthrough under
+  the name `Granny Pip`, which no player can take.
+- A name is 1 to 12 characters, asked once after the first level finished by
+  hand, kept on the device, changed from the tables. It is always written to
+  the page as text.
+- `GET /api/board?level=3&name=Ann` gives both tables and the rows of that name;
+  an open table is fetched again every 4 s, so another device's run shows up.
+  `GET /api/run?level=3&name=Ann` gives a recording; the page plays it in its
+  level like demo mode, but it opens nothing and cannot be taken over.
+- When the server cannot be reached the game plays on with its own stars and
+  the card and the tables say that the tables are out of reach.
 
-- `happenings.js` takes a note of the world before a step and compares it
-  with the world after: `land` (with the speed of the fall), `bump`, `berry`,
-  `split`, `gather`, `sting`, `lost`, `home`, `flag`. The faces and the sounds
-  both go by this list.
-- `mood.js` keeps a mood for each blob. A reaction (stung, eating, gathered,
-  split, a hard landing) shows for a moment; otherwise the face says what the
-  blob is doing: bracing for a bump, squeezed out of shape, flying, pushing at
-  something it cannot pass, looking around, dozing, rolling. The eyes follow
-  the way it goes or the nearest berry. Each blob has a quirk of its own that
-  shifts when it reacts and when it blinks, so singles do not react as one.
-  The face is drawn at a point that lags and swings back like the jelly.
-- `sound.js` builds its audio graph on the player's first touch or key
-  (`wake()`); before that nothing can sound. A landing is a thud of noise,
-  louder the faster the fall; rolling is a rumble whose loudness and pitch
-  follow the speed of the fastest blob on the ground; the other happenings
-  and each star are short notes. One control (Q, or Sound) turns it all off.
-- Pause (Space, or the ❙❙ button): the world takes no steps, the level's
-  clock and the picture's own clock stand still, and the time away is not
-  played when the game goes on. A hidden page pauses the game.
-- Leaning the phone (`tilting.js`): from the device's beta and gamma comes
-  how far the right edge of the screen hangs below the left, in degrees, the
-  same lying flat or held up, upright or on its side. The world is taken
-  there by holding the tilt control of that side until it arrives, so the
-  rules are untouched; a thumb on a pad takes the tilt back, and bump, split
-  and gather stay on the pads. The control shows only on a touch device that
-  reports how it is held, and goes away if the device, once asked, says
-  nothing.
-- Less motion (C, or Less motion; on from the start if the device asks for
-  reduced motion): the level is drawn upright, nothing jolts, the clouds and
-  the cards stand still, and an arrow under every blob shows which way
-  gravity pulls and leans as the world tilts.
-- Sound off and less motion are kept in `localStorage`, apart from progress.
-  The options (sound, leaning, less motion, show ring) are on the map and
-  come up while the game is paused.
+## Things, in short
 
-## Controls
+A thing is a rule, placed in a level file by an entry `{ kind, x, …its numbers }`.
+One more of a kind is one more entry; a new kind is one module in
+`src/rules/things/`, one line in `src/rules/things.js` and one drawing in
+`src/view/thingArt.js`. A kind has `place(spec, world)` and may have
+`before(thing, world)` (acts before the blobs move) and `after(thing, world)`.
 
-| | keys | touch |
-|---|---|---|
-| tilt left / right | ← → or A D | the two pads in the bottom corners |
-| bump | hold both tilts, let go | hold both pads, let go |
-| split | ↑ or W | the Split pad |
-| gather | hold ↓ or S | hold the Gather pad |
-| start again | R | ↺ button |
-| next level (after the flag) | N or Enter | Next level button |
-| map | M | Map button |
-| demo mode on / off | P | ▶ button |
-| pause / go on | Space | ❙❙ button, Go on |
-| sound on / off | Q | Sound, on the map and while paused |
-| lean the phone to tilt | | Lean phone, on the map and while paused |
-| less motion on / off | C | Less motion, on the map and while paused |
-| show the ring and springs | B | Show ring, while paused |
-
-While the demo plays, P, Escape or any tilt takes the world back.
+- `puffball` `{x, width, lift}`: a dome 0.5 m high. It pushes back on each point
+  of skin that sinks in; when the blob has stopped it throws it up at 1.2 × the
+  speed it came down + 2.2 m/s, at most the speed that reaches `lift` metres.
+- `wind` `{x, above | y, width, height, blow: [ax, ay]}`: `blow` is what it does
+  to a single wholly in it; the force is the same on any blob, so a blob of n
+  gets 1/n of it. It presses only on what is slower than the air (8 m/s).
+- `thorns` `{x, width, above, height}`: a blob whose skin touches loses one
+  single (a single is gone) and is thrown back; 0.9 s without another sting.
+- `gate` `{x, height, plate, needs}`: the plate (1.2 m wide) adds up the sizes of
+  the blobs standing on it; at `needs` the gate sinks in 0.9 s and stays down.
 
 ## Conventions
 
-- Keep `src/core` free of browser globals; tests import it directly.
-- Every module has a test file of the same name in `test/` (the drawing
-  modules share `render.test.js`, the level files `levels.test.js`).
-- What the browser gives (canvas, storage, audio, the device's lean, the
-  wish for less motion) is handed to `createApp`, so the app runs under test
-  with the stand-ins of `test/helpers.js`.
-- Small functions, no duplication: shared test helpers live in
-  `test/helpers.js`.
+- `src/rules` must not import from `src/view` or `src/app`, and uses no
+  `Math.random`, no `Date`, no DOM.
+- The view may read the world but must not write to it. Anything random in the
+  drawing comes from a seeded generator so pictures repeat.
+- Keep functions small (ESLint: complexity 8, 60 lines); no copy-paste between
+  modules. Every module in `src` has a test file of the same name.
+- The page exposes `window.dollop.snapshot()` for checks and captures only;
+  `?level=2` opens a level directly (whether it is open on the map or not) and
+  `?demo` starts in demo mode.
+- Controls: ← → or A D hold a side; both (or Space / W / ↑) charge the bump;
+  S or ↓ splits; G or Shift (held) gathers; R starts again; P turns demo mode
+  on and off; Enter or N goes on to the next level; T opens the tables; M or Esc goes back to the
+  map, where the arrow keys walk the path and Enter starts a level. On a touch screen: the two
+  corners tilt, Split and Gather sit between them.

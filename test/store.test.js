@@ -1,48 +1,46 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSettingsStore, createStore, readSettings } from '../src/ui/store.js';
+import { makeStore } from '../src/app/store.js';
 
-/** A stand-in for the browser's storage. */
-function fakeStorage(items = {}) {
-  return { getItem: (key) => items[key] ?? null, setItem: (key, value) => (items[key] = value), items };
+function fakeStorage(kept = {}) {
+  return {
+    kept,
+    getItem: (key) => kept[key] ?? null,
+    setItem: (key, value) => { kept[key] = value; },
+    removeItem: (key) => { delete kept[key]; },
+  };
 }
 
-const broken = {
-  getItem() {
-    throw new Error('storage is off');
-  },
-  setItem() {
-    throw new Error('storage is full');
-  },
-};
-
-test('what is saved is there when the page is opened again', () => {
+test('progress is kept as one line of JSON and read back the same', () => {
   const storage = fakeStorage();
-  createStore(storage).save({ 1: { stars: 3, best: 12.5 } });
-  assert.deepEqual(createStore(storage).load(), { 1: { stars: 3, best: 12.5 } });
+  const store = makeStore(storage);
+  assert.deepEqual(store.load(), { levels: {} }, 'nothing kept yet');
+  const progress = { levels: { 1: { stars: 3, time: 11 }, 2: { stars: 0, time: null } } };
+  store.save(progress);
+  assert.equal(typeof storage.kept['dollop.progress'], 'string');
+  assert.deepEqual(makeStore(storage).load(), progress);
 });
 
-test('nothing kept yet is no progress', () => {
-  assert.deepEqual(createStore(fakeStorage()).load(), {});
-});
-
-test('a page that may not keep anything still plays', () => {
-  const store = createStore(broken);
-  assert.deepEqual(store.load(), {});
-  assert.doesNotThrow(() => store.save({ 1: { stars: 1, best: 9 } }));
-});
-
-test('the choice of sound and of less motion is there when the page is opened again', () => {
+test('forgetting leaves nothing behind', () => {
   const storage = fakeStorage();
-  assert.deepEqual(createSettingsStore(storage).load(), { quiet: false, calm: null });
-  createSettingsStore(storage).save({ quiet: true, calm: false });
-  assert.deepEqual(createSettingsStore(storage).load(), { quiet: true, calm: false });
-  assert.deepEqual(createStore(storage).load(), {}, 'kept apart from the progress');
+  const store = makeStore(storage);
+  store.save({ levels: { 1: { stars: 1, time: 20 } } });
+  store.clear();
+  assert.deepEqual(storage.kept, {});
+  assert.deepEqual(store.load(), { levels: {} });
 });
 
-test('settings that are not ours are the defaults: sound on, motion as the device asks', () => {
-  for (const text of [null, 'nonsense{', '7', '{"quiet":"yes","calm":1}']) {
-    assert.deepEqual(readSettings(text), { quiet: false, calm: null });
+test('what was kept badly is read as nothing', () => {
+  assert.deepEqual(makeStore(fakeStorage({ 'dollop.progress': '{not json' })).load(), { levels: {} });
+  assert.deepEqual(makeStore(fakeStorage({ 'dollop.progress': '"a string"' })).load(), { levels: {} });
+});
+
+test('a browser that keeps nothing, or refuses, still plays', () => {
+  const refusing = { getItem() { throw new Error('no'); }, setItem() { throw new Error('full'); }, removeItem() { throw new Error('no'); } };
+  for (const storage of [undefined, refusing]) {
+    const store = makeStore(storage);
+    assert.deepEqual(store.load(), { levels: {} });
+    store.save({ levels: {} });
+    store.clear();
   }
-  assert.deepEqual(createSettingsStore(broken).load(), { quiet: false, calm: null });
 });
