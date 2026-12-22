@@ -1,0 +1,20 @@
+{
+  "name": "jub-rolls",
+  "version": "1.0.0",
+  "description": "Tilt the island, bump the island: a soft plum-jelly blob rolls to the flag.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bin/serve.js",
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage",
+    "play": "node bin/play.js",
+    "record": "node scripts/record.js"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
