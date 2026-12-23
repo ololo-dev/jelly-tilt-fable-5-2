@@ -181,3 +181,20 @@ test('a reset camera jumps to the blob instead of gliding there', () => {
   assert.ok(Math.abs(camera.x - 3) < 0.01);
   assert.equal(camera.lift, 0);
 });
+
+test('with less motion the picture stays upright and does not hop, but still follows the blob', () => {
+  const world = makeWorld(LEVEL_1);
+  world.tilt = 0.5;
+  world.charge = 1;
+  const camera = makeCamera();
+  resizeCamera(camera, 1280, 720);
+  camera.calm = true;
+  joltCamera(camera, 1);
+  for (let i = 0; i < 30; i++) followWorld(camera, world, 1 / 60);
+  assert.deepEqual([camera.tilt, camera.lift, camera.liftSpeed], [0, 0, 0]);
+  assert.ok(Math.abs(camera.x - 3) < 0.5, 'the blob is still in the middle');
+  camera.calm = false;
+  for (let i = 0; i < 30; i++) followWorld(camera, world, 1 / 60);
+  assert.equal(camera.tilt, 0.5);
+  assert.ok(camera.lift < 0, 'and with full motion it leans and sinks under the charge again');
+});

@@ -35,6 +35,8 @@ export function makeCamera() {
     liftSpeed: 0,
     /** True until the camera has been placed once: the first frame does not glide in. */
     fresh: true,
+    /** True when the player asked for less motion: the picture stays upright and does not hop. */
+    calm: false,
   };
 }
 
@@ -87,8 +89,9 @@ function springLift(camera, rest, dt) {
 
 /** Follow the blobs, lean with the world, sink while the bump is charged. */
 export function followWorld(camera, world, dt) {
-  camera.tilt = world.tilt;
-  springLift(camera, -JOLT.dip * world.charge, Math.min(dt, 1 / 30));
+  camera.tilt = camera.calm ? 0 : world.tilt;
+  if (camera.calm) resetLift(camera);
+  else springLift(camera, -JOLT.dip * world.charge, Math.min(dt, 1 / 30));
   if (world.blobs.length === 0) return;
   const target = targetFor(camera, world.blobs);
   const snap = camera.fresh;
@@ -98,16 +101,20 @@ export function followWorld(camera, world, dt) {
   camera.fresh = false;
 }
 
-/** The world was bumped: it hops. */
+/** The world was bumped: it hops, unless less motion was asked for. */
 export function joltCamera(camera, power) {
-  camera.liftSpeed += JOLT.kick * power;
+  if (!camera.calm) camera.liftSpeed += JOLT.kick * power;
+}
+
+function resetLift(camera) {
+  camera.lift = 0;
+  camera.liftSpeed = 0;
 }
 
 /** Forget where the camera was, so the next frame starts on the blob. */
 export function resetCamera(camera) {
   camera.fresh = true;
-  camera.lift = 0;
-  camera.liftSpeed = 0;
+  resetLift(camera);
 }
 
 /**

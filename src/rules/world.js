@@ -1,12 +1,12 @@
 // One world: a level, its blobs and berries, the tilt and the bump. It advances only
 // through stepWorld(world, input), one fixed step at a time, so a run can be replayed exactly.
+// What the player's hands do in a step is in hands.js, what becomes of the blobs in fates.js.
 
-import {
-  BERRY_RADIUS, BUMP_SPEED, CHARGE_TIME, DT, FLAG_HEIGHT, FLAG_REACH,
-  GRAVITY, LOST_DEPTH, MAX_TILT, MIN_CHARGE, START_OVER_AFTER, TILT_TIME,
-} from './constants.js';
-import { burst, isInside, join, nearestOnSkin, stepBlobs } from './crowd.js';
-import { centreOf, isGrounded, kick, makeBlob, radiusOf, resize, restRadiusOf, stepBlob, velocityOf } from './softbody.js';
+import { DT, GRAVITY, START_OVER_AFTER } from './constants.js';
+import { burst, join, stepBlobs } from './crowd.js';
+import { eatBerries, sortOut } from './fates.js';
+import { chargeOrBump, swingTilt } from './hands.js';
+import { centreOf, isGrounded, makeBlob, radiusOf, stepBlob, velocityOf } from './softbody.js';
 import { heightAt } from './terrain.js';
 import { actThings, placeThings } from './things.js';
 
@@ -35,6 +35,7 @@ export const IDLE = Object.freeze({ left: false, right: false, split: false, gat
 
 /** Shorter hops than this are rolling over a crease, not a landing. */
 const LANDING_AIR_TIME = 0.08;
+
 /** How long a new blob is left to sink into its resting shape before the level begins, seconds. */
 const SETTLE_TIME = 6;
 
@@ -113,35 +114,6 @@ export function leftOf(world) {
   return world.blobs.reduce((sum, blob) => sum + blob.size, 0);
 }
 
-function approach(value, target, maxChange) {
-  return value + Math.min(maxChange, Math.max(-maxChange, target - value));
-}
-
-function swingTilt(world, input) {
-  const side = Number(input.right) - Number(input.left);
-  world.tilt = approach(world.tilt, side * MAX_TILT, (MAX_TILT / TILT_TIME) * DT);
-}
-
-function bump(world) {
-  const power = world.charge;
-  // The world jolts along its own "up"; only blobs standing on it are thrown.
-  const standing = world.blobs.filter(isGrounded);
-  for (const blob of standing) kick(blob, 0, BUMP_SPEED * power);
-  world.bumps++;
-  world.events.push({ type: 'bump', power, thrown: standing.map((blob) => blob.id) });
-}
-
-function chargeOrBump(world, input) {
-  if (input.left && input.right) {
-    world.chargeSteps++;
-    world.charge = Math.min(1, (world.chargeSteps * DT) / CHARGE_TIME);
-    return;
-  }
-  if (world.charge >= MIN_CHARGE) bump(world);
-  world.chargeSteps = 0;
-  world.charge = 0;
-}
-
 // One press of split: every grown blob bursts into its singles.
 function splitOnPress(world, input) {
   const pressed = input.split && !world.splitHeld;
@@ -188,52 +160,6 @@ function gather(world, touching) {
     world.events.push({ type: 'join', blob: joined.id, x: c.x, y: c.y, size: joined.size });
   }
   world.blobs = world.blobs.filter((blob) => !gone.has(blob));
-}
-
-function touches(blob, centre, berry) {
-  const reach = restRadiusOf(blob) * 1.6 + BERRY_RADIUS;
-  if (Math.abs(berry.x - centre.x) > reach || Math.abs(berry.y - centre.y) > reach) return false;
-  return isInside(blob, berry.x, berry.y) || nearestOnSkin(blob, berry.x, berry.y).distance < BERRY_RADIUS;
-}
-
-// A blob that touches a berry eats it and is one bigger: it fills out from the size it has.
-function eatBerries(world) {
-  for (const blob of world.blobs) {
-    const centre = centreOf(blob);
-    for (const berry of world.berries) {
-      if (berry.eaten || !touches(blob, centre, berry)) continue;
-      berry.eaten = true;
-      world.eaten++;
-      resize(blob, blob.size + 1, restRadiusOf(blob) / radiusOf(blob.size + 1));
-      world.events.push({ type: 'eat', blob: blob.id, x: berry.x, y: berry.y, size: blob.size });
-    }
-  }
-}
-
-/** Distance from a blob's centre to the flag pole of the level. */
-export function distanceToFlag(level, blob) {
-  const { flag } = level;
-  const c = centreOf(blob);
-  const alongPole = Math.min(FLAG_HEIGHT, Math.max(0, c.y - flag.y));
-  return Math.hypot(c.x - flag.x, c.y - flag.y - alongPole);
-}
-
-// Blobs that fell out of the level are lost; blobs that reached the flag are home.
-function sortOut(world) {
-  const { level } = world;
-  const stay = [];
-  for (const blob of world.blobs) {
-    const c = centreOf(blob);
-    if (c.y < level.terrain.lowest - LOST_DEPTH) {
-      world.events.push({ type: 'lost', x: c.x, size: blob.size });
-    } else if (distanceToFlag(level, blob) <= FLAG_REACH) {
-      world.arrived += blob.size;
-      world.events.push({ type: 'home', blob: blob.id, x: c.x, y: c.y, size: blob.size });
-    } else {
-      stay.push(blob);
-    }
-  }
-  world.blobs = stay;
 }
 
 // With no blob left the level is over: finished if any came home, started over if all were lost.

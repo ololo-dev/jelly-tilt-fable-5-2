@@ -1,70 +1,146 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { emptyTables, enter, entryOf, levelTable, ROWS, worldTable } from '../src/board/tables.js';
+import { HOUSE } from '../src/board/names.js';
+import { boot, pick, playLevelOneByHand, finishedWithServer, giveName, rowsOf } from './helpers/boot.js';
+import { fakeServer, fakeStorage, settle } from './helpers/fakeBoard.js';
 
-const run = (name, stars, time) => ({ name, stars, time, recording: [] });
-
-function tablesWith(...runs) {
-  const tables = emptyTables();
-  for (const [level, name, stars, time] of runs) enter(tables, level, run(name, stars, time));
-  return tables;
-}
-
-test('a table ranks by more stars first, then the shorter time, then the earlier run', () => {
-  const tables = tablesWith([1, 'Slow3', 3, 20], [1, 'Fast2', 2, 5], [1, 'Fast3', 3, 12], [1, 'Tie A', 2, 9], [1, 'Tie B', 2, 9]);
-  const { rows } = levelTable(tables, 1, '');
-  assert.deepEqual(rows.map((row) => row.name), ['Fast3', 'Slow3', 'Fast2', 'Tie A', 'Tie B']);
-  assert.deepEqual(rows.map((row) => row.place), [1, 2, 3, 4, 5]);
-  assert.deepEqual(rows[0], { place: 1, name: 'Fast3', stars: 3, time: 12 });
+test('the first time a level is finished the game asks for a name, once, after the stars', async () => {
+  const { page, server, storage } = finishedWithServer();
+  assert.equal(page.el('name-ask').hidden, false);
+  assert.equal(server.calls.length, 0, 'nothing is sent before there is a name');
+  giveName(page, '');
+  assert.equal(page.el('name-ask').hidden, false, 'an empty name is not taken');
+  giveName(page, 'a name too long');
+  assert.equal(page.el('name-ask').hidden, false);
+  giveName(page, 'Ann');
+  assert.equal(page.el('name-ask').hidden, true);
+  assert.equal(storage.kept['dollop.name'], 'Ann');
+  await settle();
+  assert.equal(page.el('finish-place').textContent, 'On the tables: 1st on this level.', 'a shade quicker than the house');
+  assert.equal(server.board.tables(1, 'Ann').level.own.stars, 3);
+  page.el('again').fire('click');
+  page.play(0.2);
+  assert.equal(page.el('finish-place').textContent, '');
+  playLevelOneByHand(page);
+  page.play(1);
+  await settle();
+  assert.equal(page.el('name-ask').hidden, true, 'it does not ask again');
+  assert.ok(page.el('finish-place').textContent.includes('1st on this level'));
 });
 
-test('one entry per name: a better run takes the place of the old one, a slower one does not', () => {
-  const tables = tablesWith([1, 'Ann', 2, 15]);
-  assert.equal(enter(tables, 1, run('Ann', 2, 16)), false);
-  assert.equal(enter(tables, 1, run('Ann', 1, 3)), false, 'fewer stars is not better, however quick');
-  assert.deepEqual(levelTable(tables, 1, 'Ann').rows, [{ place: 1, name: 'Ann', stars: 2, time: 15 }]);
-  assert.equal(enter(tables, 1, run('Ann', 2, 14)), true);
-  assert.equal(enter(tables, 1, run('Ann', 3, 30)), true);
-  assert.deepEqual(levelTable(tables, 1, 'Ann').rows, [{ place: 1, name: 'Ann', stars: 3, time: 30 }]);
-  assert.equal(entryOf(tables, 1, 'Ann').seq, 3, 'the third run that was entered');
+test('what the server enters is what its own play of the recording gives', async () => {
+  const { page, server } = finishedWithServer({ 'dollop.name': 'Ann' });
+  await settle();
+  const state = page.game.snapshot();
+  const own = server.board.tables(1, 'Ann').level.own;
+  assert.deepEqual([own.stars, own.time], [state.stars, Math.round(state.time * 1000) / 1000]);
 });
 
-test('a table shows ten rows; a name outside them still learns its place', () => {
-  const tables = emptyTables();
-  for (let i = 1; i <= 14; i++) enter(tables, 2, run(`P${i}`, 3, 10 + i));
-  const table = levelTable(tables, 2, 'P13');
-  assert.equal(ROWS, 10);
-  assert.equal(table.rows.length, 10);
-  assert.equal(table.rows.at(-1).name, 'P10');
-  assert.deepEqual(table.own, { place: 13, name: 'P13', stars: 3, time: 23 });
-  assert.deepEqual(levelTable(tables, 2, 'P2').own, { place: 2, name: 'P2', stars: 3, time: 12 });
-  assert.equal(levelTable(tables, 2, 'Nobody').own, null);
-  assert.deepEqual(levelTable(tables, 9, 'P2'), { rows: [], own: null }, 'a level nobody played');
+test('the tables open from the page after a level: the level\'s table with the player\'s row marked, and the world\'s', async () => {
+  const { page } = finishedWithServer({ 'dollop.name': 'Ann' });
+  await settle();
+  page.el('finish-board').fire('click');
+  assert.equal(page.el('board').hidden, false);
+  await settle();
+  assert.equal(page.el('board-title').textContent, '1 · Morning Meadow');
+  const rows = rowsOf(page);
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0].includes('>Ann<') && rows[0].includes('data-own'));
+  assert.ok(rows[1].includes(`>${HOUSE}<`) && !rows[1].includes('data-own'));
+  page.el('board-tab-world').fire('click');
+  await settle();
+  assert.ok(rowsOf(page)[1].includes('>Ann<') && rowsOf(page)[1].includes('data-own'));
+  page.el('board-close').fire('click');
+  assert.equal(page.el('board').hidden, true);
 });
 
-test('the table of the world adds up the stars of all levels, then the best times', () => {
-  const tables = tablesWith([1, 'Ann', 3, 10], [2, 'Ann', 2, 20.5], [1, 'Bo', 3, 9], [2, 'Bo', 2, 30], [1, 'Cy', 3, 8], [3, 'Cy', 3, 8]);
-  const { rows, own } = worldTable(tables, 'Bo');
-  assert.deepEqual(rows, [
-    { place: 1, name: 'Cy', stars: 6, time: 16, levels: 2 },
-    { place: 2, name: 'Ann', stars: 5, time: 30.5, levels: 2 },
-    { place: 3, name: 'Bo', stars: 5, time: 39, levels: 2 },
-  ]);
-  assert.deepEqual(own, rows[2]);
-  assert.equal(worldTable(tables, 'Nobody').own, null);
+test('the tables open from the map too, at the level where the player stands; T opens them in a level', async () => {
+  const { page } = finishedWithServer({ 'dollop.name': 'Ann' });
+  page.el('finish-map').fire('click');
+  page.el('map-board').fire('click');
+  await settle();
+  assert.equal(page.el('board-title').textContent, '2 · Bramble Burrow');
+  page.el('board-close').fire('click');
+  pick(page, 1);
+  page.play(0.5);
+  page.window.fire('keydown', { code: 'KeyT' });
+  await settle();
+  assert.equal(page.el('board').hidden, false);
+  assert.equal(page.el('board-title').textContent, '1 · Morning Meadow');
+  const steps = page.game.snapshot().steps;
+  page.window.fire('keydown', { code: 'ArrowRight' });
+  page.play(1);
+  assert.equal(page.game.snapshot().steps, steps, 'the level waits while the tables are open');
 });
 
-test('the table of the world shows the ten best names, and the place of one outside them', () => {
-  const tables = emptyTables();
-  for (let i = 1; i <= 12; i++) enter(tables, 1, run(`P${i}`, 1, i));
-  const table = worldTable(tables, 'P12');
-  assert.equal(table.rows.length, 10);
-  assert.equal(table.own.place, 12);
+test('an entry of a table is watched: its recording plays in its level, and the map brings the player back', async () => {
+  const { page } = finishedWithServer({ 'dollop.name': 'Ann' });
+  page.el('finish-map').fire('click');
+  page.el('map-board').fire('click');
+  await settle();
+  page.el('board-rows').fire('click', { target: { closest: () => ({ dataset: { watch: HOUSE } }) } });
+  await settle();
+  assert.equal(page.el('board').hidden, true);
+  let state = page.game.snapshot();
+  assert.deepEqual([state.screen, state.level, state.mode], ['level', 2, 'demo']);
+  let most = 0;
+  for (let second = 0; second < 24; second++) {
+    page.play(1, 30);
+    most = Math.max(most, page.game.snapshot().blobs.length);
+  }
+  state = page.game.snapshot();
+  assert.deepEqual([state.finished, state.arrived, most], [true, 6, 3], 'the house run of level 2: split, gathered, six home');
+  assert.equal(page.el('finish-title').textContent, `The run of ${HOUSE}`);
+  assert.equal(page.el('finish-place').textContent, '');
+  page.play(4, 30);
+  assert.equal(page.game.snapshot().level, 2, 'a watched run does not go on to the next level');
+  page.el('finish-map').fire('click');
+  state = page.game.snapshot();
+  assert.deepEqual([state.screen, state.here, state.opened], ['map', 2, 2]);
+  assert.deepEqual(Object.keys(state.progress.levels), ['1'], 'nothing was earned by watching');
 });
 
-test('names are only ever names: one called like a part of every object is a row like any other', () => {
-  const tables = tablesWith([1, 'constructor', 1, 5], [1, '__proto__', 2, 5], [1, 'toString', 3, 5]);
-  assert.deepEqual(levelTable(tables, 1, '__proto__').rows.map((row) => row.name), ['toString', '__proto__', 'constructor']);
-  assert.equal(entryOf(tables, 1, 'hasOwnProperty'), undefined);
-  assert.equal(entryOf(tables, 1, 'constructor').stars, 1);
+test('the name can be changed from the tables, and the table then marks the new one', async () => {
+  const { page, storage, server } = finishedWithServer({ 'dollop.name': 'Ann' });
+  await settle();
+  server.board.submit({ name: 'Bo', level: 1, recording: server.board.run(1, HOUSE).recording });
+  page.el('finish-board').fire('click');
+  await settle();
+  assert.equal(page.el('board-name').textContent, 'Ann');
+  page.el('board-rename').fire('click');
+  assert.equal(page.el('name-ask').hidden, false);
+  assert.equal(page.el('name-input').value, 'Ann');
+  giveName(page, 'Bo');
+  await settle();
+  assert.equal(storage.kept['dollop.name'], 'Bo');
+  assert.equal(page.el('board-name').textContent, 'Bo');
+  assert.deepEqual(rowsOf(page).map((row) => [row.includes('>Bo<'), row.includes('data-own')]), [[false, false], [false, false], [true, true]]);
+});
+
+test('when the server cannot be reached the game is played as before, and the page says the tables are out of reach', async () => {
+  const server = fakeServer();
+  server.down = true;
+  const storage = fakeStorage({ 'dollop.name': 'Ann' });
+  const page = boot('', storage, server);
+  pick(page, 1);
+  playLevelOneByHand(page);
+  page.play(1);
+  await settle();
+  const state = page.game.snapshot();
+  assert.deepEqual([state.finished, state.stars, state.opened], [true, 3, 2]);
+  assert.equal(page.el('finish-place').textContent, 'The tables are out of reach. Your stars are kept here.');
+  assert.ok(storage.kept['dollop.progress'].includes('"stars":3'));
+  page.el('finish-board').fire('click');
+  await settle();
+  assert.equal(page.el('board-note').textContent, 'The tables are out of reach. Your stars are kept here.');
+  assert.equal(rowsOf(page).length, 0);
+});
+
+test('a run watched in demo mode is not sent', async () => {
+  const server = fakeServer();
+  const page = boot('?demo', fakeStorage({ 'dollop.name': 'Ann' }), server);
+  page.play(13, 30);
+  await settle();
+  assert.equal(page.game.snapshot().finished, true);
+  assert.equal(server.calls.length, 0);
 });

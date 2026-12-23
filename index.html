@@ -12,6 +12,14 @@
   <canvas id="world" aria-label="Dollop the jam blob in a level of hills"></canvas>
   <div class="grain" aria-hidden="true"></div>
 
+  <section id="paused" class="paused" aria-live="polite" hidden>
+    <div class="paused-card">
+      <h1>Paused</h1>
+      <p>The world, the clock and the music wait.</p>
+      <button id="resume" class="button button-big" type="button">Go on <kbd>K</kbd></button>
+    </div>
+  </section>
+
   <header class="top">
     <button id="level" class="ticket" type="button" title="Back to the map (M)">
       <span class="ticket-name"><b id="level-number">1</b> <span id="level-name">Morning Meadow</span></span>
@@ -28,6 +36,10 @@
       <path id="minimap-blobs" class="minimap-blob"/>
     </svg>
     <nav class="buttons">
+      <button id="pause" class="button" type="button" aria-pressed="false" title="Pause: the world, the clock and the music wait (K)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-wait" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/><path class="icon-go" d="M8 5.5v13l11-6.5z"/></svg>
+        <span class="label-wait">Pause</span><span class="label-go">Go on</span><kbd>K</kbd>
+      </button>
       <button id="to-map" class="button" type="button" title="Back to the map (M)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z" fill="none"/><path d="M9 4.5v13M15 6.5v13" fill="none"/></svg>
         <span>Map</span><kbd>M</kbd>
@@ -35,6 +47,10 @@
       <button id="demo" class="button" type="button" aria-pressed="false" title="Demo: the level plays itself (P)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M8 5.5v13l11-6.5z"/><path class="icon-stop" d="M7 7h10v10H7z"/></svg>
         <span>Demo</span><kbd>P</kbd>
+      </button>
+      <button id="options-open" class="button" type="button" aria-haspopup="true" aria-controls="options" title="Options: music, sounds, less motion">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18" fill="none"/></svg>
+        <i class="sound-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 12V4l6-1.5v8"/><circle cx="4.4" cy="12" r="1.9"/><circle cx="10.4" cy="10.5" r="1.9"/><path class="sound-mark-off" d="M2.5 2.5l11 11"/></svg></i>
       </button>
       <button id="restart" class="button" type="button" title="Start again (R)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 12a6.5 6.5 0 1 1-2.2-4.9" fill="none"/><path d="M17.5 3.5v4.5h-4.5" fill="none"/></svg>
@@ -107,12 +123,31 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V9h4v10M10 19V5h4v14M15 19v-7h4v7M3.5 19.5h17" fill="none"/></svg>
         <span>Tables</span>
       </button>
+      <button id="map-options" class="button" type="button" aria-haspopup="true" aria-controls="options" title="Options: music, sounds, less motion">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18" fill="none"/></svg>
+        <i class="sound-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 12V4l6-1.5v8"/><circle cx="4.4" cy="12" r="1.9"/><circle cx="10.4" cy="10.5" r="1.9"/><path class="sound-mark-off" d="M2.5 2.5l11 11"/></svg></i>
+      </button>
       <button id="forget" class="button" type="button" title="Forget every star and best time">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" fill="none"/></svg>
         <span>Forget</span>
       </button>
     </header>
   </section>
+
+  <div id="options" class="options" hidden>
+    <button id="motion" class="switch" type="button" role="switch" aria-checked="false" title="Plants and creatures keep still, nothing shakes, the level stays upright">
+      <i class="switch-knob"></i><span>Less motion</span>
+    </button>
+    <button id="music" class="switch" type="button" role="switch" aria-checked="true" title="The tune of the map and of each region">
+      <i class="switch-knob"></i><span>Music</span>
+    </button>
+    <button id="sounds" class="switch" type="button" role="switch" aria-checked="true" title="Rolling, landing, the bump, berries, split and gather, the flag and the stars">
+      <i class="switch-knob"></i><span>Sounds</span>
+    </button>
+    <p id="sound-note" class="options-note" aria-live="polite"></p>
+  </div>
+
+  <p id="sound-chip" class="sound-chip" aria-hidden="true"></p>
 
   <section id="board" class="board" aria-label="The tables" hidden>
     <div class="board-card">
@@ -166,9 +201,6 @@
     </div>
   </div>
 
-  <script type="module">
-    import { startGame } from './src/app/game.js';
-    window.dollop = startGame(window);
-  </script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

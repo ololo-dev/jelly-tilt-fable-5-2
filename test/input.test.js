@@ -62,7 +62,10 @@ test('R starts again, P turns the demo on and off, Enter goes on to the next lev
   assert.deepEqual(commands.slice(4), ['map', 'map'], 'M or Escape goes back to the map');
   target.fire('keydown', { code: 'KeyT' });
   assert.equal(commands.at(-1), 'board', 'T opens the tables');
-  assert.deepEqual(Object.keys(COMMAND_KEYS).sort(), ['Enter', 'Escape', 'KeyM', 'KeyN', 'KeyP', 'KeyR', 'KeyT']);
+  target.fire('keydown', { code: 'KeyK' });
+  target.fire('keydown', { code: 'Pause' });
+  assert.deepEqual(commands.slice(-2), ['pause', 'pause'], 'K pauses, and so does the key that is called Pause: P is the demo\'s');
+  assert.deepEqual(Object.keys(COMMAND_KEYS).sort(), ['Enter', 'Escape', 'KeyK', 'KeyM', 'KeyN', 'KeyP', 'KeyR', 'KeyT', 'Pause']);
 });
 
 test('while the keys belong to something else, the map or a question, the game leaves them alone', () => {

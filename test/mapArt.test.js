@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LEVELS } from '../src/rules/levels.js';
-import { landmarkArt, landmarkOf, layoutMap, pathStretches, ridgeColour, sceneryOf } from '../src/view/mapArt.js';
+import { landmarkArt, landmarkOf, layoutMap, pathStretches, ridgeColour, sceneryOf, signpostsOf } from '../src/view/mapArt.js';
+import { REGIONS } from '../src/view/regions.js';
 
 const SCREENS = [[1280, 720], [375, 667], [667, 375], [800, 600], [320, 568], [568, 320]];
 
@@ -63,14 +64,38 @@ test('the ridges pale with height', () => {
   assert.equal(ridgeColour(0, 1), ridgeColour(0, 4), 'one row alone is the meadow');
 });
 
-test('the scenery is a picture: sky, sun, a summit, ridges far to near and trees on them', () => {
+test('the scenery is a picture: sky, lights, a summit, ridges far to near and trees on them', () => {
   const layout = layoutMap(12, 375, 667);
   const svg = sceneryOf(layout);
   assert.equal(svg.split('class="map-ridge"').length - 1, 2 * layout.rows - 1, 'a ridge for every row and one between');
   assert.ok(svg.includes('url(#map-sky)') && svg.includes('id="map-mist-fade"'));
-  assert.equal(svg.split('<circle').length - 1, 1 + 5 * layout.rows, 'the sun and five trees a row');
+  assert.equal(svg.split('class="map-light"').length - 1, 3, 'a sun or a moon for every region');
+  assert.equal(svg.split('stroke-width="2.5" stroke-linecap="round"/>').length - 1, 5 * layout.rows, 'five trees a row');
   assert.ok(!svg.includes('NaN'));
   assert.equal(sceneryOf(layoutMap(12, 375, 667)), svg, 'the same picture every time');
+});
+
+test('all three regions are on the map at any size: ground, light, plants, creatures and a signpost each', () => {
+  for (const [width, height] of SCREENS) {
+    const layout = layoutMap(12, width, height);
+    const svg = sceneryOf(layout);
+    const signs = signpostsOf(layout);
+    for (const region of REGIONS) {
+      const label = `${width}x${height}: ${region.name}`;
+      assert.ok(svg.includes(ridgeColour(0, layout.rows, region)) || svg.includes(ridgeColour(layout.rows - 1, layout.rows, region)) || svg.includes(ridgeColour(1, layout.rows, region)), `${label} has ground of its own`);
+      assert.ok(svg.includes(`class="map-light" data-region="${region.key}"`), `${label} has its light`);
+      assert.ok(svg.includes(`data-kind="${region.plants.flower}"`) || svg.includes(`data-kind="${region.plants.tall}"`), `${label} has its plants`);
+      assert.ok(region.creatures.some((kind) => svg.includes(`class="map-creature" data-kind="${kind}"`)), `${label} has its creatures`);
+      assert.ok(signs.includes(`data-region="${region.key}"`) && region.name.split(' ').every((word) => signs.includes(`>${word}</text>`)), `${label} is named`);
+    }
+  }
+});
+
+test('no place hangs off the foot of the screen with its name, stars and time', () => {
+  for (const [width, height] of SCREENS) {
+    const layout = layoutMap(12, width, height);
+    for (const place of layout.places) assert.ok(place.y + layout.token / 2 + 74 <= height, `${width}x${height}`);
+  }
 });
 
 test('every level wears a landmark of what stands in it', () => {

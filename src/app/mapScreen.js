@@ -3,8 +3,9 @@
 // here; a closed one is not. Markup is built as text, so it can be read in tests.
 
 import { totalStars } from '../rules/progress.js';
-import { landmarkArt, landmarkOf, layoutMap, pathStretches, sceneryOf } from '../view/mapArt.js';
-import { formatTime } from './hud.js';
+import { landmarkArt, landmarkOf, layoutMap, pathStretches, sceneryOf, signpostsOf } from '../view/mapArt.js';
+import { regionOf } from '../view/regions.js';
+import { formatTime } from './readout.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -32,7 +33,7 @@ const SAID = { closed: 'closed', open: 'open', passed: 'open, watched in demo mo
 
 function labelOf(level, state, best) {
   const earned = state === 'done' ? `, ${best.stars} of 3 stars, best time ${formatTime(best.time)} seconds` : '';
-  return `Level ${level.id}, ${level.name}: ${SAID[state]}${earned}`;
+  return `Level ${level.id}, ${level.name}, in ${regionOf(level.id).name}: ${SAID[state]}${earned}`;
 }
 
 // Dollop, sitting on the level where the player is now.
@@ -66,11 +67,6 @@ function mistMarkup(layout, opened) {
 /** Which way an arrow key walks the path. */
 const ALONG = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
 
-// How big a level's token is: as big as its cell lets it be, with room for its name under it.
-function tokenSize(layout) {
-  return Math.max(40, Math.min(84, layout.cell.w * 0.5, layout.cell.h * 0.4));
-}
-
 /**
  * @param {{root: any, scenery: any, places: any, total: any}} el  the map's elements
  * @param {import('../rules/levels.js').Level[]} levels
@@ -99,9 +95,10 @@ export function makeMapScreen(el, levels, onPick) {
     show(progress, here, opened, width, height) {
       const layout = layoutMap(levels.length, width, height);
       el.root.style.setProperty('--cell', `${layout.cell.w.toFixed(1)}px`);
-      el.root.style.setProperty('--token', `${tokenSize(layout).toFixed(1)}px`);
+      el.root.style.setProperty('--token', `${layout.token.toFixed(1)}px`);
       el.scenery.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      el.scenery.innerHTML = sceneryOf(layout) + pathMarkup(layout, opened) + mistMarkup(layout, opened);
+      // The signposts of the regions stand on the path and out of the mist: all three can be read from the start.
+      el.scenery.innerHTML = sceneryOf(layout) + pathMarkup(layout, opened) + mistMarkup(layout, opened) + signpostsOf(layout);
       el.places.innerHTML = levels.map((level, i) => placeMarkup(
         level, layout.places[i], stateOf(i, progress, opened), progress.levels[level.id], i === here, i === levels.length - 1,
       )).join('');

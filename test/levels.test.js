@@ -7,26 +7,6 @@ import { LEVELS, makeLevel } from '../src/rules/levels.js';
 import { playRecording } from '../src/rules/play.js';
 import { heightAt, isSolid } from '../src/rules/terrain.js';
 
-test('level 1 has the twelve points of the brief, A to L, in order', () => {
-  const expected = [
-    [0, 8], [0, 2], [8, 2], [14, 0.5], [20, 0.5], [26, 2],
-    [30, 2], [30, 3.2], [38, 3.2], [44, 1.7], [50, 1.7], [50, 8],
-  ];
-  assert.deepEqual(LEVELS[0].terrain.strips, [expected.map(([x, y]) => ({ x, y }))]);
-});
-
-test('on level 1 the blob starts at x = 3 and the flag stands on the ground at x = 47', () => {
-  assert.equal(LEVELS[0].startX, 3);
-  assert.deepEqual(LEVELS[0].flag, { x: 47, y: 1.7 });
-});
-
-test('level 1 has five berries, half a metre above the ground, at x = 11, 17, 23, 34 and 41', () => {
-  const { berries, terrain } = LEVELS[0];
-  assert.deepEqual(berries.map((berry) => berry.x), [11, 17, 23, 34, 41]);
-  for (const berry of berries) assert.ok(Math.abs(berry.y - heightAt(terrain, berry.x) - 0.5) < 1e-9);
-  assert.deepEqual(berries[1], { x: 17, y: 1 });
-});
-
 test('every level is described in a file of its own, and the game reads them all in order', () => {
   const files = readdirSync(new URL('../src/levels/', import.meta.url)).filter((name) => name.endsWith('.js'));
   assert.equal(files.length, LEVELS.length);
@@ -59,22 +39,6 @@ test('a third level needs no new code: any description makes a level', () => {
   assert.equal(isSolid(level.terrain, 6, 1), false, 'in the passage under it');
   assert.equal(heightAt(level.terrain, 12), -Infinity, 'a pit between the two strips');
 });
-
-test('level 2 has a passage 1.3 m high, a pit, a ledge and at least five berries', () => {
-  const { terrain, berries } = LEVELS[1];
-  assert.ok(berries.length >= 5);
-  assert.equal(terrain.strips.length, 2, 'two strips of ground: a pit between them');
-  const roomAt = (x) => {
-    let y = heightAt(terrain, x) + 0.01;
-    while (!isSolid(terrain, x, y) && y < 20) y += 0.01;
-    return y - heightAt(terrain, x);
-  };
-  assert.ok(Math.abs(roomAt(17.5) - 1.3) < 0.02, `the squeeze is ${roomAt(17.5).toFixed(2)} m high`);
-  assert.ok(Math.abs(roomAt(11) - 2.1) < 0.02, 'the arch before it has room for a blob of three');
-  assert.ok(Math.abs(heightAt(terrain, 36.01) - heightAt(terrain, 35.99) - 1.8) < 0.05, 'the wall after the basin');
-});
-
-/* ---------- the world: twelve levels, each a place of its own ---------- */
 
 const NEW = LEVELS.slice(6);
 

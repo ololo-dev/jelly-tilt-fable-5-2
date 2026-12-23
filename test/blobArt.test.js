@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LEVEL_1 } from './helpers/drive.js';
 import { makeWorld } from '../src/rules/world.js';
 import { makeActor, updateActor } from '../src/view/actor.js';
 import { drawBlob } from '../src/view/blobArt.js';
 import { followWorld, makeCamera, project, resizeCamera } from '../src/view/camera.js';
 import { PALETTE } from '../src/view/palette.js';
-import { centreOf, hold } from './helpers/drive.js';
+import { drawView, updateView } from '../src/view/renderer.js';
+import { centreOf, hold, LEVEL_1 } from './helpers/drive.js';
 import { countCalls, fakeContext } from './helpers/fakePage.js';
+import { viewOf } from './helpers/watch.js';
 
 function draw(world, face = makeActor().face, time = 0) {
   const camera = makeCamera();
@@ -130,4 +131,17 @@ test('the face follows the acting: updateActor feeds drawBlob', () => {
   for (let i = 0; i < 20; i++) updateActor(actor, world, world.blobs[0], 1 / 60);
   const { ctx } = draw(world, actor.face);
   assert.ok(countCalls(ctx, 'fill') > 5);
+});
+
+test('a blob out of view is pointed at from the edge of the screen', () => {
+  const world = makeWorld(LEVEL_1);
+  const view = viewOf();
+  updateView(view, world, 1 / 60);
+  drawView(fakeContext(), view, world);
+  assert.equal(view.pointed, 0);
+  const far = makeWorld(LEVEL_1).blobs[0];
+  for (let i = 0; i <= far.n; i++) far.x[i] += 40;
+  world.blobs.push({ ...far, id: 77 });
+  drawView(fakeContext(), view, world);
+  assert.equal(view.pointed, 1);
 });

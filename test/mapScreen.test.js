@@ -28,7 +28,8 @@ test('the map shows every level in order with its name, its stars and its best t
   assert.equal(places.length, 12);
   assert.ok(places[0].includes('data-state="done"') && places[0].includes('data-stars="3"') && places[0].includes('>11.20<'));
   assert.ok(places[1].includes('data-stars="1"') && places[1].includes('>1:11.50<'));
-  assert.ok(places[0].includes('Level 1, Morning Meadow: finished, 3 of 3 stars, best time 11.20 seconds'));
+  assert.ok(places[0].includes('Level 1, Morning Meadow, in Morning Meadows: finished, 3 of 3 stars, best time 11.20 seconds'));
+  assert.ok(places[4].includes('Level 5, Prickle Lane, in Amber Thicket: closed') && places[11].includes('in Frosted Heights'));
   assert.ok(places[2].includes('data-state="passed"') && places[2].includes('open, watched in demo mode'));
   assert.ok(places[3].includes('data-state="open"') && !places[3].includes(' disabled'));
   LEVELS.forEach((level, i) => assert.ok(places[i].includes(`>${level.name}<`) && places[i].includes(`<b class="place-number">${level.id}</b>`)));
@@ -57,6 +58,8 @@ test('the path is travelled as far as the last open level; the part not reached 
   assert.equal(svg.split('class="map-path"').length - 1, 11);
   assert.equal(svg.split('data-travelled').length - 1, 3);
   assert.equal(svg.split('class="map-mist"').length - 1, 1);
+  assert.equal(svg.split('class="map-sign"').length - 1, 3, 'a signpost for each region');
+  assert.ok(svg.indexOf('class="map-sign"') > svg.indexOf('class="map-mist"'), 'out of the mist: all three can be read from the start');
   assert.equal(el.scenery.attributes.viewBox, '0 0 1280 720');
   const all = { levels: Object.fromEntries(LEVELS.map((level) => [level.id, { stars: 3, time: 20 }])) };
   const whole = mapOn(all, 11, 12).el.scenery.innerHTML;

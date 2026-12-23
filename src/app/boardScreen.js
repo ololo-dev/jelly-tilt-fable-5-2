@@ -3,8 +3,8 @@
 // while they stay open, so a run finished on another device shows up by itself.
 
 import { ROWS } from '../board/tables.js';
-import { formatTime } from './hud.js';
 import { escapeText, starsMarkup } from './mapScreen.js';
+import { formatTime } from './readout.js';
 import { OUT_OF_REACH } from './sender.js';
 
 /** How often an open table is fetched again, seconds. */

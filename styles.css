@@ -583,6 +583,49 @@ body:has(.charge[data-on]) .hint { opacity: 0; }
 
 .map-mist { fill: url(#map-mist-fade); pointer-events: none; }
 
+/* The earth under the grass of a ridge has no line of its own. */
+.map-soil { stroke: none; }
+
+/* The signpost of a region: its name on a board by the path. */
+.map-sign text {
+  font-family: inherit;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--ink);
+}
+
+/* What grows and lives on the map moves a little, each in its own way. */
+.map-plant { animation: map-sway 3.4s ease-in-out infinite alternate; }
+.map-creature[data-kind="tuck"] { animation: map-peek 4.6s ease-in-out infinite; }
+.map-creature[data-kind="flit"] { animation: map-hover 0.9s ease-in-out infinite alternate; }
+.map-creature[data-kind="gawp"] { animation: map-nod 3s ease-in-out infinite alternate; }
+.map-creature[data-kind="dawdle"] { animation: map-creep 7s ease-in-out infinite alternate; }
+
+@keyframes map-sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+
+@keyframes map-peek {
+  0%, 62%, 100% { transform: none; }
+  70%, 90% { transform: translateY(0.12px) scaleY(0.45); }
+}
+
+@keyframes map-hover {
+  from { transform: translateY(-0.06px); }
+  to { transform: translateY(0.08px); }
+}
+
+@keyframes map-nod {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(5deg); }
+}
+
+@keyframes map-creep {
+  from { transform: translateX(-0.12px); }
+  to { transform: translateX(0.12px); }
+}
+
 .map-head {
   position: absolute;
   top: calc(var(--gap) + var(--safe-top));
@@ -841,6 +884,183 @@ body:has(.charge[data-on]) .hint { opacity: 0; }
 [data-screen="map"] .acts,
 [data-screen="map"] .finish { display: none; }
 
+/* ---------- options: switches that are kept ---------- */
+
+.options {
+  position: fixed;
+  top: calc(var(--gap) + var(--safe-top) + 58px);
+  right: calc(var(--gap) + var(--safe-right));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: var(--edge) solid var(--ink);
+  border-radius: 18px 16px 20px 14px;
+  background: var(--paper);
+  box-shadow: 0 5px 0 rgb(21 41 46 / 0.25);
+}
+
+.options[hidden] { display: none; }
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.switch:hover { background: var(--paper-shade); }
+
+.switch-knob {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border: var(--edge) solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper-shade);
+}
+
+.switch-knob::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 140ms ease-out;
+}
+
+.switch[aria-checked="true"] .switch-knob { background: var(--sun); }
+.switch[aria-checked="true"] .switch-knob::after { transform: translateX(18px); }
+
+.options-note {
+  margin: 0;
+  padding: 2px 8px 4px;
+  max-width: 13.5em;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+
+/* ---------- sound: that there is some, and whether it is on ---------- */
+
+/* A small note on the button of the options: there is sound in here. */
+#options-open,
+#map-options { position: relative; }
+
+.sound-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -7px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-shade);
+}
+
+.button .sound-mark svg { width: 13px; height: 13px; stroke-width: 1.6; }
+.sound-mark circle { fill: var(--ink); stroke: none; }
+.sound-mark path { fill: none; }
+.sound-mark-off { display: none; }
+[data-sound="on"] .sound-mark { background: var(--sun); }
+[data-sound="off"] .sound-mark-off,
+[data-sound="none"] .sound-mark-off { display: inline; }
+[data-sound="waiting"] .sound-mark { animation: sound-wait 1.6s ease-in-out infinite; }
+
+/* On a wide map the words fit beside the heading. */
+@media (min-width: 561px) {
+  [data-screen="map"] .sound-chip { top: calc(var(--gap) + var(--safe-top) + 10px); }
+}
+
+@keyframes sound-wait {
+  50% { transform: scale(1.22); background: var(--sun); }
+}
+
+/* Until the first touch or key the page says in words that sound is waiting; then the words go. */
+.sound-chip {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--gap) + var(--safe-top) + 64px);
+  z-index: 2;
+  margin: 0;
+  padding: 3px 12px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 500ms ease-out 2.4s, visibility 0s linear 2.9s;
+}
+
+.sound-chip::before { content: "♪ "; color: var(--jam); font-weight: 700; }
+
+[data-sound="on"] .sound-chip,
+[data-sound="off"] .sound-chip { opacity: 0; visibility: hidden; }
+
+/* ---------- pause ---------- */
+
+.icon-go { display: none; }
+#pause[aria-pressed="true"] .icon-go { display: inline; }
+#pause[aria-pressed="true"] .icon-wait { display: none; }
+#pause[aria-pressed="true"] { background: var(--sun); }
+#pause svg path { fill: var(--ink); }
+.label-go { display: none; }
+
+/* Where the buttons have words, the pause says what it will do next. */
+@media (min-width: 1001px) {
+  #pause[aria-pressed="true"] .label-go { display: inline; }
+  #pause[aria-pressed="true"] .label-wait { display: none; }
+}
+
+.paused {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* Above the middle: the blob, which the camera keeps there, stays in sight. */
+  place-items: start center;
+  padding-top: 19vh;
+  background: rgb(21 41 46 / 0.4);
+  pointer-events: none;
+}
+
+.paused[hidden],
+[data-screen="map"] .paused { display: none; }
+
+.paused-card {
+  padding: 10px 24px 16px;
+  border: var(--edge) solid var(--ink);
+  border-radius: 24px 20px 28px 22px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 rgb(21 41 46 / 0.3);
+  text-align: center;
+  transform: rotate(-1deg);
+  pointer-events: auto;
+}
+
+.paused-card h1 { margin: 0; font-size: 1.9rem; }
+.paused-card p { margin: 2px 0 10px; font-size: 0.92rem; }
+
+/* Less motion, asked for in the game: nothing on the page moves by itself either. */
+[data-motion="less"] *,
+[data-motion="less"] *::before,
+[data-motion="less"] *::after { animation: none !important; transition: none !important; }
+
 /* ---------- the tables: everyone who plays on this server ---------- */
 
 .finish-place {
@@ -1065,10 +1285,28 @@ body:has(.charge[data-on]) .hint { opacity: 0; }
   .acts { bottom: calc(var(--gap) + var(--safe-bottom) + 6px); }
 }
 
+/* Five buttons with their words need a wide screen: below it they are their pictures only. */
+@media (max-width: 1000px) {
+  .top .button span { display: none; }
+  .top .button { min-width: 44px; min-height: 44px; padding: 6px 8px; }
+}
+
 /* Narrow screens: the buttons lose their words, the hint sits above the thumbs. */
 @media (max-width: 560px) {
   .button span,
   #level-name { display: none; }
+  .top { gap: 6px; }
+  .buttons { gap: 5px; }
+  .top .button { min-width: 44px; min-height: 44px; padding: 6px 8px; }
+  /* Five buttons do not fit beside the ticket: three above, two below, all a thumb wide. */
+  .buttons { flex-wrap: wrap; justify-content: flex-end; max-width: 142px; row-gap: 6px; }
+  [data-screen="level"] .sound-chip { top: calc(var(--gap) + var(--safe-top) + 108px); }
+  [data-screen="map"] .sound-chip { top: calc(var(--gap) + var(--safe-top) + 50px); }
+  /* The options open under both rows, so the button that closes them stays in reach. */
+  [data-screen="level"] .options { top: calc(var(--gap) + var(--safe-top) + 108px); }
+  .map-head { gap: 6px; }
+  .map-head .button { min-width: 44px; padding: 6px 8px; }
+  .map-total { padding: 3px 8px 3px 4px; font-size: 1rem; }
   .finish-buttons .button span, .confirm .button span { display: inline; }
   .finish-buttons { gap: 6px; }
   .finish-buttons .button { padding: 6px 9px; font-size: 0.9rem; }
@@ -1107,6 +1345,7 @@ body:has(.charge[data-on]) .hint { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .finish, .map, .confirm-card, .place-here, .place[data-state="open"] .place-token,
+  .map-plant, .map-creature, .sound-mark,
   .finish-stars li[data-earned], .finish-stars li[data-earned] svg { animation: none; }
   .button, .pad, .hint, .charge { transition: none; }
 }

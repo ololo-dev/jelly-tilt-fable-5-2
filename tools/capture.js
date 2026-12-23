@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Records the real game for docs/: a screencast and stills for each round.
-//   node tools/capture.js [set...] [--out dir]     sets: demo, split, things, world, board (all of them when none is named)
+//   node tools/capture.js [set...] [--out dir]     sets: demo, split, things, world, board, living, music (all of them when none is named)
 // The stills are taken when the running game itself reports the moment.
 
 import { film } from './browser.js';
@@ -24,6 +24,12 @@ const bumpAt = (seconds) => [{ step: 0, hold: 'right' }, { step: seconds * 240, 
 /** Other players for the tables: each sends a run of level 1, to be judged like any other. */
 const OTHERS = { Mirabelle: 9.5, Quince: 9, 'Sir Seedy': 10.5, 'Old Bramble': 12, '<b>pip</b>': 14 };
 const SEND_OTHERS = `run:Promise.all(${JSON.stringify(Object.entries(OTHERS).map(([name, at]) => ({ name, level: 1, recording: bumpAt(at) })))}.map((run) => fetch('/api/runs', { method: 'POST', body: JSON.stringify(run) })))`;
+
+/** A world travelled to its end: every level open, so the map shows all three regions out of the mist. */
+const ALL_DONE = { levels: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, { stars: 2 + (i % 2), time: 14 + i * 1.37 }])) };
+const KEEP_ALL_DONE = `run:localStorage.setItem('dollop.progress', '${JSON.stringify(ALL_DONE)}')`;
+/** True when a creature of a kind is busy with a blob near it: a flit in the air, a tuck under its leaf. */
+const reacting = (kind) => `s.living.creatures.some((c) => c.kind === '${kind}' && c.hide > 0.9 && s.blobs.some((b) => Math.abs(b.x - c.x) < 2.2))`;
 
 /** What is recorded for each folder of docs/: a list of films (see tools/browser.js). */
 const SETS = {
@@ -112,6 +118,10 @@ const SETS = {
         'tap:.place[data-level="1"]',
         'wait:1',
         ...LEVEL_1_BY_HAND,
+        // The first level finished by hand: the tables ask for a name. Not now.
+        'until:!document.getElementById("name-ask").hidden',
+        'wait:0.8',
+        'tap:#name-later',
         'wait:2.4',
         'shot:03-stars-after-a-level.png',
         'wait:1',
@@ -173,6 +183,46 @@ const SETS = {
         'shot:04-table-on-a-narrow-screen.png',
       ],
     },
+  ],
+  // The living world: the three regions on the map and in their levels, plants and creatures answering
+  // the tilt, the bump and the blob, and the same with less motion.
+  living: [
+    {
+      video: 'living-world.webm',
+      steps: [
+        KEEP_ALL_DONE, 'reload:', 'wait:3.5',
+        'tap:.place[data-level="1"]', 'wait:1.2',
+        'hold:left', 'wait:1.3', 'hold:right', 'wait:1.1', 'hold:none', 'wait:0.7',
+        'hold:both', 'wait:0.6', 'hold:none', 'wait:1.4',
+        'hold:right', 'until:s.x > 21', 'hold:none', 'wait:0.8',
+        'key:KeyM', 'wait:1.6',
+        'tap:.place[data-level="5"]', 'wait:0.9', 'key:KeyP', `until:${reacting('flit')}`, 'wait:1.8',
+        'key:KeyM', 'wait:1.4',
+        'tap:.place[data-level="10"]', 'wait:0.9', 'key:KeyP', 'until:s.x > 13', 'wait:0.6',
+        'tap:#options-open', 'wait:0.5', 'tap:#motion', 'wait:0.6', 'tap:#options-open', 'wait:4.5',
+        'tap:#options-open', 'wait:0.4', 'tap:#motion', 'wait:0.4', 'tap:#options-open', 'wait:2',
+      ],
+    },
+    { query: '?level=3&demo', steps: ['until:s.x > 15.5 && s.grounded', 'shot:01-morning-meadows-level-3.png'] },
+    { query: '?level=6&demo', steps: ['until:s.x > 13.5 && s.grounded', 'shot:02-amber-thicket-level-6.png'] },
+    { query: '?level=10&demo', steps: ['until:s.x > 12.5 && s.grounded', 'shot:03-frosted-heights-level-10.png'] },
+    { query: '?level=5&demo', steps: [`until:${reacting('flit')} && s.living.creatures.some((c) => c.kind === 'flit' && c.airY > 1.6)`, 'shot:04-a-flit-flees-the-blob.png'] },
+    {
+      query: '?level=7',
+      steps: ['wait:0.5', 'tap:#options-open', 'tap:#motion', 'tap:#options-open', 'hold:right', 'until:s.tilt > 0.52 && s.x > 5.5', 'shot:05-less-motion-level-upright-arrow-for-gravity.png'],
+    },
+    { width: 375, height: 812, touch: true, query: '?level=9', steps: ['hold:right', 'until:s.tilt > 0.52 && s.x > 6', 'shot:06-narrow-screen-touch-controls.png'] },
+  ],
+  // Music, sounds and pause: what of them can be seen. The switches in the options on a wide and on a
+  // narrow screen, the game paused, and the page before the first touch, when sound still waits.
+  music: [
+    { query: '?level=3', steps: ['hold:right', 'until:s.x > 8 && s.sound.beats > 3', 'hold:none', 'tap:#options-open', 'wait:3.5', 'shot:01-sound-controls-wide-screen.png'] },
+    {
+      width: 375, height: 812, touch: true, query: '?level=6',
+      steps: ['tap:#options-open', 'until:s.sound.beats > 3', 'tap:#music', 'wait:3.5', 'shot:02-sound-controls-narrow-screen.png'],
+    },
+    { query: '?level=10&demo', steps: ['key:KeyX', 'until:s.x > 12.5 && s.grounded', 'key:KeyK', 'wait:0.6', 'shot:03-the-game-paused.png'] },
+    { steps: ['wait:3', 'shot:04-before-the-first-touch-sound-waits.png'] },
   ],
 };
 

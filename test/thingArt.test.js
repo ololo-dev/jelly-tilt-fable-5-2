@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LEVELS } from '../src/rules/levels.js';
 import { makeWorld } from '../src/rules/world.js';
 import { PALETTE } from '../src/view/palette.js';
+import { drawView } from '../src/view/renderer.js';
 import { drawThings, makeThingArt, updateThingArt } from '../src/view/thingArt.js';
 import { flatWith, hold, worldWith, worldWithBlobInAir } from './helpers/drive.js';
 import { countCalls, fakeContext } from './helpers/fakePage.js';
+import { watched } from './helpers/watch.js';
 
 const ALL = flatWith([
   { kind: 'puffball', x: 12, width: 2.4 },
@@ -20,6 +23,7 @@ function draw(things, art = makeThingArt(things), time = 0) {
 }
 
 const only = (world, kind) => world.things.filter((thing) => thing.kind === kind);
+
 const callsOf = (ctx, name) => ctx.calls.filter((call) => call.name === name);
 
 test('every kind of thing is drawn, in its own colours, and the canvas is left as it was', () => {
@@ -106,4 +110,15 @@ test('a gate that has sunk away is no longer drawn; its plate stays down', () =>
   const ctx = draw(things);
   assert.equal(countCalls(ctx, 'arc'), 3, 'only the plate and its pips');
   assert.equal(countCalls(ctx, 'clip'), 0);
+});
+
+test('the things of a level are drawn with it, and each of their events is answered', () => {
+  const level = LEVELS[2];
+  const { world, view, seen } = watched(level, 4, (w, types) => types.includes('bounce'));
+  assert.ok(seen.includes('bounce'));
+  assert.ok(view.effects.particles.filter((p) => p.kind === 'bit').length >= 4, 'spores fly off the puffball');
+  assert.equal(view.props.length, level.things.length);
+  const ctx = fakeContext();
+  drawView(ctx, view, world);
+  assert.ok(ctx.colours.includes(PALETTE.puff));
 });

@@ -25,6 +25,8 @@ export const HOLD_KEYS = Object.freeze({
 export const COMMAND_KEYS = Object.freeze({
   KeyR: 'restart',
   KeyP: 'demo',
+  KeyK: 'pause',
+  Pause: 'pause',
   Enter: 'next',
   KeyN: 'next',
   KeyM: 'map',

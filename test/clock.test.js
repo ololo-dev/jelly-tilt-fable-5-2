@@ -58,3 +58,16 @@ test('a clock that runs backwards owes nothing', () => {
   clock.stepsDue(10);
   assert.equal(clock.stepsDue(9), 0);
 });
+
+test('paused until a known moment, the clock does not start again with a time from before it', () => {
+  const clock = makeClock(1 / 240, 240);
+  clock.stepsDue(1);
+  assert.equal(clock.stepsDue(1.5), 120);
+  clock.pause(2);
+  assert.equal(clock.stepsDue(1.8), 0, 'a picture that began before the page stood still');
+  assert.equal(clock.stepsDue(2.1), 0, 'the first one after starts the clock');
+  assert.equal(clock.stepsDue(2.2), 24);
+  clock.pause();
+  assert.equal(clock.stepsDue(2.25), 0);
+  assert.equal(clock.stepsDue(2.35), 24, 'a plain pause forgets only the time until the next picture');
+});
